@@ -108,6 +108,60 @@
     <li><strong>Encounter design:</strong> entities attack from different paths in the same chase, forcing cooperation.</li>
   </ul>
 
+  <h2>5.6 System Tuning and Numbers (Starting Values)</h2>
+  <p>These are starting tuning values for the first playable build. They are not final. They exist so design and engineering share one set of numbers.</p>
+
+  <h3>Neural Blackout (5.1)</h3>
+  <table class="table">
+    <tr><th>Parameter</th><th>Value</th></tr>
+    <tr><td>Interval between blackouts</td><td>90 to 180 seconds in Acts II and III of Part I; 60 to 120 seconds at sea in Part III.</td></tr>
+    <tr><td>Duration</td><td>5 to 15 seconds, random, uniform.</td></tr>
+    <tr><td>Recovery reorientation</td><td>2 seconds of blurred vision after control returns.</td></tr>
+    <tr><td>Blackout frequency multiplier at low survival meters</td><td>x1.5 at hunger or thirst below 25 percent.</td></tr>
+    <tr><td>Ghost-drag resist input window</td><td>0.8 seconds per drag attempt.</td></tr>
+  </table>
+
+  <h3>Architectural Knowledge (5.2)</h3>
+  <table class="table">
+    <tr><th>Parameter</th><th>Value</th></tr>
+    <tr><td>Scan radius</td><td>8 metres.</td></tr>
+    <tr><td>Scan cooldown</td><td>1.5 seconds.</td></tr>
+    <tr><td>Hidden passage highlight duration</td><td>4 seconds after scan.</td></tr>
+    <tr><td>Override interaction time</td><td>3 seconds, interruptible by detection.</td></tr>
+  </table>
+
+  <h3>Survival Management (5.3)</h3>
+  <table class="table">
+    <tr><th>Parameter</th><th>Value</th></tr>
+    <tr><td>Hunger drain</td><td>1 point per 2 real minutes.</td></tr>
+    <tr><td>Thirst drain</td><td>1 point per 90 real seconds.</td></tr>
+    <tr><td>Fatigue drain</td><td>1 point per 3 real minutes; x2 when running.</td></tr>
+    <tr><td>Time dilation</td><td>1 real hour = 7 in-game days.</td></tr>
+    <tr><td>Low-meter threshold</td><td>25 percent triggers speed penalty of 20 percent and blackout multiplier.</td></tr>
+    <tr><td>Rest recovery</td><td>8 real hours of sleep restores 60 fatigue; advances 56 in-game days.</td></tr>
+  </table>
+
+  <h3>Echolocation Stealth (5.4)</h3>
+  <table class="table">
+    <tr><th>Parameter</th><th>Value</th></tr>
+    <tr><td>Wave interval</td><td>30 to 60 seconds, random.</td></tr>
+    <tr><td>Wave travel speed</td><td>20 metres per second.</td></tr>
+    <tr><td>Detection radius on a wave hit</td><td>Full map if the player moved during the wave.</td></tr>
+    <tr><td>Reaction time after detection</td><td>1.2 seconds before the Behemoth commits to a chase.</td></tr>
+    <tr><td>Bleeding-ears threshold</td><td>3 waves within 90 seconds.</td></tr>
+    <tr><td>Hallucination trigger</td><td>2 waves within 60 seconds.</td></tr>
+    <tr><td>Silence window to evade</td><td>Complete stillness for the full wave duration.</td></tr>
+  </table>
+
+  <h3>Dual Character Control (5.5)</h3>
+  <table class="table">
+    <tr><th>Parameter</th><th>Value</th></tr>
+    <tr><td>Switch cooldown</td><td>2 seconds.</td></tr>
+    <tr><td>118 puzzle interaction time</td><td>3 to 8 seconds per node.</td></tr>
+    <tr><td>103 distraction bark radius</td><td>15 metres.</td></tr>
+    <tr><td>Entity chase speed vs 103</td><td>Entity 10 percent faster; 103 survives by routing, not outrunning.</td></tr>
+  </table>
+
   <h2>6. Entity Profiles (Gameplay Behaviours)</h2>
 
   <h3>6.1 The First Entity (Entity-118)</h3>
@@ -197,6 +251,58 @@
     <li>Act V: Aftermath — entities dissolve; 103 exposes the Agency; returns to the ruins every year.</li>
     <li>End credits: six lines.</li>
   </ul>
+
+  <h2>8.1 Level Names and One-Line Goals</h2>
+  <table class="table">
+    <tr><th>Part</th><th>Level</th><th>Goal</th></tr>
+    <tr><td>I</td><td>L-01 Awakening</td><td>Wake, hear the operative, receive the serum.</td></tr>
+    <tr><td>I</td><td>L-02 The Crossing</td><td>Survive the boat and sink.</td></tr>
+    <tr><td>I</td><td>L-03 Site-00 Orientation</td><td>Find the first shortcut using Architectural Knowledge.</td></tr>
+    <tr><td>I</td><td>L-04 The Birth</td><td>Witness the First Entity's creation during a blackout.</td></tr>
+    <tr><td>I</td><td>L-05 The Funnel</td><td>Lure the First Entity into the secondary prison.</td></tr>
+    <tr><td>I</td><td>L-06 The Shore</td><td>Wash ashore on Site-47 with memories restored.</td></tr>
+    <tr><td>II</td><td>L-07 The Cursed Island</td><td>Navigate shifting geography with a self-drawn map.</td></tr>
+    <tr><td>II</td><td>L-08 Whispers (x3-5)</td><td>Survive each child encounter without answering.</td></tr>
+    <tr><td>II</td><td>L-09 The Gyrosphere</td><td>Repair the sphere while hunted; collect the phone.</td></tr>
+    <tr><td>II</td><td>L-10 The Bodies</td><td>Witness the vanishing bodies from the lighthouse top.</td></tr>
+    <tr><td>II</td><td>L-11 Escape</td><td>Leave by boat as the Entity breaks free.</td></tr>
+    <tr><td>III</td><td>L-12 The Long Crossing</td><td>Manage survival meters for one week of game time.</td></tr>
+    <tr><td>III</td><td>L-13 Safe Boat</td><td>Resist a hallucination of a safe harbour.</td></tr>
+    <tr><td>III</td><td>L-14 Ghost Drag</td><td>Survive a blackout ghost-drag and reorient.</td></tr>
+    <tr><td>III</td><td>L-15 The Confession</td><td>Earn ghost trust by acknowledging guilt.</td></tr>
+    <tr><td>III</td><td>L-16 The Contact</td><td>Conduct the broken satellite call with Keeper-103.</td></tr>
+    <tr><td>III</td><td>L-17 Landfall</td><td>Reach Site-00.</td></tr>
+    <tr><td>IV</td><td>L-18 103's Past</td><td>Play the memory of the crash, debt, and signing.</td></tr>
+    <tr><td>IV</td><td>L-19 Site-91 Entry</td><td>Enter the submerged lab with children and teammates.</td></tr>
+    <tr><td>IV</td><td>L-20 First Wave</td><td>Survive the first echolocation wave by freezing.</td></tr>
+    <tr><td>IV</td><td>L-21 The Call</td><td>Contact 118 on the satellite phone.</td></tr>
+    <tr><td>IV</td><td>L-22 The Collapse</td><td>Escape the cave collapse with the children.</td></tr>
+    <tr><td>IV</td><td>L-23 Reunion</td><td>Meet 118 near Site-00.</td></tr>
+    <tr><td>V</td><td>L-24 The Wall</td><td>Sit and begin the confession.</td></tr>
+    <tr><td>V</td><td>L-25 103's Memory</td><td>Play the kitchen, car, funeral, debt desk.</td></tr>
+    <tr><td>V</td><td>L-26 Leaks</td><td>Notice the campfire and phone leaks.</td></tr>
+    <tr><td>V</td><td>L-27 118's Pushback</td><td>Hear 118's guilt over his mother.</td></tr>
+    <tr><td>V</td><td>L-28 Trust</td><td>Reach trust and understand the two facts.</td></tr>
+    <tr><td>VI</td><td>L-29 The Files</td><td>Read the Agency files and learn the Keeper number rule.</td></tr>
+    <tr><td>VI</td><td>L-30 Ruins Entry</td><td>Enter Site-00 with both entities present.</td></tr>
+    <tr><td>VI</td><td>L-31 Descent -10</td><td>Dual-control puzzle and distraction.</td></tr>
+    <tr><td>VI</td><td>L-31 Descent -23</td><td>Reach the bleeding scar.</td></tr>
+    <tr><td>VI</td><td>L-32 The Ask</td><td>Hear 118's request and argue.</td></tr>
+    <tr><td>VI</td><td>L-33 The Sacrifice</td><td>Deliver the killing blow.</td></tr>
+    <tr><td>VI</td><td>L-34 Aftermath</td><td>Witness dissolution and the yearly return.</td></tr>
+  </table>
+
+  <h2>8.2 Narrative-to-Mechanic Table</h2>
+  <table class="table">
+    <tr><th>Narrative beat</th><th>Mechanic that carries it</th></tr>
+    <tr><td>Memory returns by force</td><td>Neural Blackout interrupts play and rewrites the scene.</td></tr>
+    <tr><td>118 reads buildings</td><td>Architectural Knowledge reveals shortcuts and overrides.</td></tr>
+    <tr><td>Time loses meaning at sea</td><td>Time dilation: 1 real hour = 7 in-game days.</td></tr>
+    <tr><td>Survival wears him down</td><td>Food, water, rest meters gate progress.</td></tr>
+    <tr><td>The Behemoth hunts by sound</td><td>Echolocation Stealth: freeze during waves.</td></tr>
+    <tr><td>Two men, one descent</td><td>Dual Character Control switches between 118 and 103.</td></tr>
+    <tr><td>The sacrifice must be real</td><td>Player delivers the final input; no cutscene-only ending.</td></tr>
+  </table>
 
   <h2>9. UI Direction</h2>
   <ul class="clean">

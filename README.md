@@ -29,14 +29,16 @@ The story is not about saving the world. It is about two men learning what they 
 
 ## The Six Parts at a Glance
 
-| Part | Title | Lead | Setting | Entity |
-|------|-------|------|---------|--------|
-| I | The First Entity | Keeper-118 | Site-00 memory, Site-47 shore | The First Entity |
-| II | The Lighthouse Incident | Keeper-118 | Site-47 island | The First Entity |
-| III | The Sea of Death | Keeper-118 | The Death Sea | The First Entity, ghosts |
-| IV | The Caves of Doom | Keeper-103 | Site-91 submerged lab | The Blind Behemoth |
-| V | The Man Left Behind | Both | Road to Site-00 | None (memory) |
-| VI | The Final Sacrifice | Both | Ruins of Site-00 | Both entities |
+| Part | Title | Lead | Setting | Entity | Words |
+|------|-------|------|---------|--------|-------|
+| I | The First Entity | Keeper-118 | Site-00 memory, Site-47 shore | The First Entity | ~3,050 |
+| II | The Lighthouse Incident | Keeper-118 | Site-47 island | The First Entity | ~2,600 |
+| III | The Sea of Death | Keeper-118 | The Death Sea | The First Entity, ghosts | ~2,650 |
+| IV | The Caves of Doom | Keeper-103 | Site-91 submerged lab | The Blind Behemoth | ~2,680 |
+| V | The Man Left Behind | Both | Road to Site-00 | None (memory) | ~3,000 |
+| VI | The Final Sacrifice | Both | Ruins of Site-00 | Both entities | ~3,030 |
+
+Total storyline prose: about 17,000 words across six chapters.
 
 ## Cast
 
