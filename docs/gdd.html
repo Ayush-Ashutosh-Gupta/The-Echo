@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>The Echo — Game Design Document</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="vignette"></div>
+<div class="scanlines"></div>
+<div class="wrap">
+  <div class="stamp">GDD // CLASSIFIED</div>
+
+  <div class="agency-header">Oganesson Studios — Design Document</div>
+  <h1>The Echo<span class="sub">Game Design Document v1.0</span></h1>
+  <p class="lede">A single-player psychological horror game about two architects, the cages they built, and the children murdered to power them. This document is the design source of truth for The Echo. It keeps every mechanic and fact from the original narrative treatment and reframes them as design.</p>
+
+  <nav class="nav">
+    <a href="../README.md">README</a>
+    <span class="sep">|</span>
+    <a href="storyline/index.html">Storyline</a>
+    <span class="sep">|</span>
+    <a class="active" href="gdd.html">GDD</a>
+  </nav>
+
+  <h2>1. Document Info</h2>
+  <table class="table">
+    <tr><th>Field</th><th>Value</th></tr>
+    <tr><td>Title</td><td>The Echo</td></tr>
+    <tr><td>Studio</td><td>Oganesson Studios (AAG Studios — AAG AI Maniac Builder)</td></tr>
+    <tr><td>Genre</td><td>Single-player psychological horror, narrative-driven, first-person</td></tr>
+    <tr><td>Scope</td><td>Six parts, one continuous campaign</td></tr>
+    <tr><td>Target length</td><td>6 to 8 hours</td></tr>
+    <tr><td>Rating target</td><td>Mature (horror, violence, child endangerment themes)</td></tr>
+    <tr><td>Status</td><td>Design phase</td></tr>
+  </table>
+
+  <h2>2. One-Page Pitch</h2>
+  <p>You are Keeper-118, an architect who designed the Lighthouse — a containment structure for a Void entity. The Agency wiped your memory to protect the project. Now the cage is failing. They inject a serum that drags your memories back, and you must return to the island you doomed. Across six parts you survive a shifting island, cross a dead sea, meet a second keeper in submerged caves, and finally close the rift the Agency opened — at the cost of one life. The Echo is a tragedy about guilt: the guilt of building the cage, the guilt of surviving, and the guilt of the sacrifice that ends it.</p>
+  <p>Core fantasy: you are not a soldier. You are an architect who understands geometry the monsters do not. You win by knowing the building, not by shooting.</p>
+
+  <h2>3. Pillars</h2>
+  <ul class="clean">
+    <li><strong>Architecture as weapon.</strong> Spaces are puzzles. The player wins by reading structure, not by firepower.</li>
+    <li><strong>Guilt over fear.</strong> The horror comes from what the player did, not from what chases them.</li>
+    <li><strong>Unreliable memory.</strong> The world fractures. The player cannot trust their own senses or timeline.</li>
+    <li><strong>Restraint.</strong> Cold, quiet, slow. No cheap jump scares. Dread builds through silence and repetition.</li>
+    <li><strong>Cost.</strong> Every victory removes something. The ending removes everything.</li>
+  </ul>
+
+  <h2>4. Core Loop</h2>
+  <ol class="clean">
+    <li>Enter an unstable space (memory, island, sea, cave, ruin).</li>
+    <li>Read the space using Architectural Knowledge: find weaknesses, hidden passages, overrides.</li>
+    <li>Survive the entity: manage stealth, movement, survival meters, and blackouts.</li>
+    <li>Gather evidence and files that reveal the Agency's crimes.</li>
+    <li>Reach the next safe point; trigger the next narrative beat.</li>
+    <li>Repeat until the rift is closed.</li>
+  </ol>
+  <p>Failure states: detection by an entity, drowning during a blackout, starvation or exhaustion at sea, collapse in the caves. Death returns the player to the last stable memory checkpoint.</p>
+
+  <h2>5. Mechanics</h2>
+
+  <h3>5.1 Neural Blackout System (Parts 1, 2, 3, 6)</h3>
+  <p>Random interruptions during gameplay. The screen floods with crushing water pressure, bubbles, and pure darkness. Controls become unresponsive for 5 to 15 seconds. The player must reorient after each blackout. Cannot be skipped or paused.</p>
+  <ul class="clean">
+    <li><strong>Trigger:</strong> random timers plus scripted story beats; more frequent during memory sequences.</li>
+    <li><strong>Duration:</strong> 5 to 15 seconds, random within range.</li>
+    <li><strong>Effect:</strong> input disabled; camera drifts; audio distorts; on recovery the scene may have changed.</li>
+    <li><strong>Ghost drag:</strong> during blackout visions, ghosts physically try to drag the player into the freezing sea. Player must resist with timed input on recovery.</li>
+    <li><strong>Accessibility note:</strong> blackout cannot be disabled (design intent), but visual intensity and audio volume are adjustable; a high-contrast mode is offered.</li>
+  </ul>
+
+  <h3>5.2 Architectural Knowledge (Parts 1, 2, 6)</h3>
+  <p>Keeper-118 can identify structural weaknesses, hidden passages, and override security systems using environmental clues invisible to others. Activating it highlights geometry: load-bearing points, false walls, cable routes, door overrides.</p>
+  <ul class="clean">
+    <li><strong>Use:</strong> hold to scan; interactable points glow; reveals shortcuts and traps.</li>
+    <li><strong>Limits:</strong> only Keeper-118 has it; Keeper-103 cannot use it.</li>
+    <li><strong>Narrative tie:</strong> this is why the Agency chose 118 — he alone understood the geometry of the Void.</li>
+  </ul>
+
+  <h3>5.3 Survival Management (Part 3)</h3>
+  <p>Food, water, and rest meters. Time dilation mechanic: 1 real hour equals 7 in-game days. The player loses track of time intentionally.</p>
+  <ul class="clean">
+    <li><strong>Meters:</strong> hunger, thirst, fatigue. Each drains on its own curve; sleep restores fatigue but advances time.</li>
+    <li><strong>Time dilation:</strong> 1 real hour = 7 in-game days. Clocks and sky disagree. The player cannot trust duration.</li>
+    <li><strong>Consequence:</strong> low meters reduce movement speed and increase blackout frequency; exhaustion can trigger hallucinations.</li>
+    <li><strong>Resources:</strong> canned food, rainwater, rest in the boat cabin. Scarce and finite.</li>
+  </ul>
+
+  <h3>5.4 Echolocation Stealth (Part 4)</h3>
+  <p>The blind entity sends sound waves. The player must remain still or face hallucinations and detection. Children add escort mission tension.</p>
+  <ul class="clean">
+    <li><strong>Wave interval:</strong> every 30 to 60 seconds.</li>
+    <li><strong>Response:</strong> freeze completely; any noise (movement, item drop, child cry) draws instant reaction.</li>
+    <li><strong>Effects of detection:</strong> bleeding ears, hallucinations, chase.</li>
+    <li><strong>Weakness:</strong> silence. Perfect stillness evades.</li>
+    <li><strong>Escort:</strong> 1 to 2 surviving children plus 1 to 2 teammates. Children move on their own; keep them quiet.</li>
+  </ul>
+
+  <h3>5.5 Dual Character Control (Part 6)</h3>
+  <p>Switch between Keeper-118 (puzzles and strategy) and Keeper-103 (combat and distraction) in real time during entity encounters.</p>
+  <ul class="clean">
+    <li><strong>118:</strong> Architectural Knowledge, puzzles, routing, seals.</li>
+    <li><strong>103:</strong> physical tasks, drawing entity attention, protecting children and 118.</li>
+    <li><strong>Switching:</strong> instant, with a short cooldown to prevent spam; both share one camera space.</li>
+    <li><strong>Encounter design:</strong> entities attack from different paths in the same chase, forcing cooperation.</li>
+  </ul>
+
+  <h2>6. Entity Profiles (Gameplay Behaviours)</h2>
+
+  <h3>6.1 The First Entity (Entity-118)</h3>
+  <table class="table">
+    <tr><th>Field</th><th>Detail</th></tr>
+    <tr><td>Appearance</td><td>Humanoid silhouette, constantly shifting form, reality distorts around it. Eyes glow red when hunting.</td></tr>
+    <tr><td>Behaviour</td><td>Learns player patterns. Cuts off escape routes. Never rushes — stalks methodically. Can manipulate geography (shifting forests, moving cliffs, vanishing paths).</td></tr>
+    <tr><td>Presence</td><td>Parts 1, 2, 3, 6.</td></tr>
+    <tr><td>Weakness</td><td>Void geometry knowledge. Can be trapped using architectural principles it does not understand.</td></tr>
+    <tr><td>Gameplay rule</td><td>Cannot be killed. Only contained or evaded. Aggression escalates if the player repeats a route.</td></tr>
+  </table>
+
+  <h3>6.2 The Blind Behemoth (Entity-103)</h3>
+  <table class="table">
+    <tr><th>Field</th><th>Detail</th></tr>
+    <tr><td>Appearance</td><td>Massive (15 ft tall), no eyes, mouth full of concentric teeth. Covered in bioluminescent veins that pulse with each echolocation wave.</td></tr>
+    <tr><td>Behaviour</td><td>Cannot see. Sends sound waves every 30 to 60 seconds. Reacts to noise instantly. Causes bleeding ears and hallucinations.</td></tr>
+    <tr><td>Presence</td><td>Parts 4 and 6.</td></tr>
+    <tr><td>Weakness</td><td>Silence. Can be evaded if perfectly still.</td></tr>
+    <tr><td>Gameplay rule</td><td>Never stop moving for long; one major chase ends with cave collapse.</td></tr>
+  </table>
+
+  <h2>7. The Agency (Antagonist)</h2>
+  <h3>Founding Principle</h3>
+  <p>Established after discovering the Void — a dimension of pure potential energy. Goal: weaponize it for military and political dominance.</p>
+  <h3>The Ritual</h3>
+  <p>Opening a rift requires specific conditions:</p>
+  <ul class="clean">
+    <li>5 children (innocence as fuel)</li>
+    <li>An architect to build containment</li>
+    <li>Void energy from a previous rift</li>
+  </ul>
+  <p>Each entity is both weapon and warning. The Agency keeps trying anyway.</p>
+  <h3>Key Figures</h3>
+  <p>The Agency remains faceless by design. Operatives in black suits. No names. No individual accountability. Only the SYSTEM survives.</p>
+  <h3>The Keeper Number Rule</h3>
+  <p>The Keeper in a designation means the architect for the cage. The number equals the id of the entity they built the cage for. Example: Keeper-118 built the cage for the 118th entity. Each rift opening cost 5 children. Over 118 openings means over 500 children murdered for the Agency's greed for power.</p>
+
+  <h2>8. Level List (Per Part)</h2>
+
+  <h3>Part 1 — The First Entity</h3>
+  <ul class="clean">
+    <li>Act I: The Forced Awakening — Agency lab, serum injection, boat departure.</li>
+    <li>Act II: The Site-00 Memory (core gameplay) — Site-00 facility, blackouts, truth of the First Entity's birth.</li>
+    <li>Act III: Escape from Site-00 — lure entity into secondary prison; Agency burns the contract; Keeper-118 shipped to Site-47.</li>
+    <li>Act IV: The Shore — wash ashore on Site-47, memories restored, Lighthouse flickering.</li>
+  </ul>
+
+  <h3>Part 2 — The Lighthouse Incident</h3>
+  <ul class="clean">
+    <li>Act I: The Cursed Island — shifting geography, useless map, dying lighthouse beam.</li>
+    <li>Act II: Whispers of the Dead — 3 to 5 encounters with murdered children's illusions.</li>
+    <li>Act III: The Gyrosphere — repair the gyro sphere while hunted; find satellite phone; see dead bodies in the sea that vanish; escape by boat.</li>
+  </ul>
+
+  <h3>Part 3 — The Sea of Death</h3>
+  <ul class="clean">
+    <li>Act I: The Long Journey — one week to the player, months in reality; survival meters.</li>
+    <li>Act II: Dual Haunting — entity hallucinations of dead friends and safe boats; ghosts of islanders; blackouts dragging player into sea.</li>
+    <li>Act III: Redemption at Sea — earn ghost trust by acknowledging guilt; reach Site-00.</li>
+    <li>Act IV: The Contact — broken satellite call with Keeper-103; entity fakes family voices.</li>
+  </ul>
+
+  <h3>Part 4 — The Caves of Doom</h3>
+  <ul class="clean">
+    <li>Act I: Keeper-103 — his history; trapped in Site-91 submerged lab.</li>
+    <li>Act II: The Blind Behemoth — echolocation stealth with 1 to 2 children and 1 to 2 teammates; satellite phone contact with 118.</li>
+    <li>Act III: Collapse and Reunion — cave collapse, deaths, emergency exit, meet 118 near Site-00.</li>
+  </ul>
+
+  <h3>Part 5 — The Man Left Behind (new)</h3>
+  <ul class="clean">
+    <li>Act I: The Road to Site-00 — two keepers sit, wary of each other.</li>
+    <li>Act II: 103's Confession — he tells 118 his past in full.</li>
+    <li>Act III: Playing the Past — memory gameplay: crash, family, guilt, debt, the Agency's money.</li>
+    <li>Act IV: Leaks from the Present — campfire that is really the crash; wife's voice on a phone that is not there.</li>
+    <li>Act V: 118's Pushback — his guilt over missing his mother's last moments.</li>
+    <li>Act VI: Trust — they trust each other; 103 has someone to live for, 118 has no one. Title explained: 103 is the man left behind in Part 6.</li>
+  </ul>
+
+  <h3>Part 6 — The Final Sacrifice</h3>
+  <ul class="clean">
+    <li>Act I: The Reunion — dialogue; files and tapes reveal the Agency's crimes and the Keeper number rule.</li>
+    <li>Act II: The Ruins of Site-00 — both entities arrive to protect the rift.</li>
+    <li>Act III: Descent to Floor -23 — dual control; entities attack from different paths; rift found deeper than imagined.</li>
+    <li>Act IV: The Closing — bleeding scar in reality; 118 asks 103 to kill him; sacrifice.</li>
+    <li>Act V: Aftermath — entities dissolve; 103 exposes the Agency; returns to the ruins every year.</li>
+    <li>End credits: six lines.</li>
+  </ul>
+
+  <h2>9. UI Direction</h2>
+  <ul class="clean">
+    <li>Minimal HUD: only meters when relevant (survival in Part 3; entity proximity pulse in Part 4).</li>
+    <li>Diegetic where possible: the satellite phone, files, tapes, and maps are in-world objects.</li>
+    <li>Architectural Knowledge overlay is a subtle wireframe, not a neon highlight.</li>
+    <li>Menus styled as classified Agency files: monospace, stamped, redacted.</li>
+    <li>No objective arrows. The player reads the space.</li>
+  </ul>
+
+  <h2>10. Audio Direction</h2>
+  <ul class="clean">
+    <li>Cold ambient drones; low-frequency rumble; distant water and metal.</li>
+    <li>Heartbeat that rises with entity proximity.</li>
+    <li>Distorted whispers for the murdered children; never loud, always at the edge of hearing.</li>
+    <li>Blackout audio: crushing pressure, bubbles, muffled heartbeat.</li>
+    <li>Echolocation waves: a deep, wet pulse that makes ears ring.</li>
+    <li>Spatial audio throughout; headphones recommended.</li>
+    <li>Music is sparse and reactive, not constant. Silence is a tool.</li>
+  </ul>
+
+  <h2>11. Art Direction</h2>
+  <ul class="clean">
+    <li>Brutalist concrete, rusted steel, flickering fluorescent light.</li>
+    <li>Cold palette: deep blues, greys, teal serum accents, red entity eyes.</li>
+    <li>Bioluminescent veins on the Behemoth pulse with each wave.</li>
+    <li>Reality distortion around the First Entity: geometry bends, textures crawl.</li>
+    <li>Classified-document aesthetic for menus and files: Courier monospace, red stamps, vignette, scanlines.</li>
+    <li>No bright or saturated colours except the serum green and entity red.</li>
+  </ul>
+
+  <h2>12. Accessibility</h2>
+  <ul class="clean">
+    <li>Subtitles for all dialogue and key audio cues, with speaker labels.</li>
+    <li>Colourblind-friendly modes; never rely on colour alone for entity state.</li>
+    <li>Fully remappable controls; hold-to-toggle options.</li>
+    <li>Adjustable text size and contrast.</li>
+    <li>Reduce-motion option for camera sway and distortion (blackout cannot be disabled by design; intensity is adjustable).</li>
+    <li>Audio cues mirrored as visual indicators for deaf and hard-of-hearing players.</li>
+    <li>Content warnings before Parts 3, 4, and 6.</li>
+  </ul>
+
+  <h2>13. Tech Scope</h2>
+  <ul class="clean">
+    <li>Platforms: PC (Steam), PlayStation 5, Xbox Series X|S.</li>
+    <li>Single-player only. No multiplayer, no live service, no microtransactions.</li>
+    <li>Target: 60 fps at 1080p on mid-range hardware; 4K on high-end.</li>
+    <li>Campaign length: 6 to 8 hours.</li>
+    <li>Save system: checkpoint-based at stable memory points; no manual saves during blackouts or chases.</li>
+    <li>Engine and toolchain: studio standard 3D engine; final choice pending tech review.</li>
+    <li>Accessibility features listed above are in scope, not post-launch.</li>
+  </ul>
+
+  <div class="meta">
+    <div><span class="k">PROTAGONIST:</span> Keeper-118 (Parts I, II, III, VI), Keeper-103 (Parts IV, V, VI) — The Architects</div>
+    <div><span class="k">ANTAGONIST:</span> The First Entity (Parts I, II, III, VI), The Blind Behemoth (Parts IV, VI)</div>
+    <div><span class="k">LOCATIONS:</span> Site-00 (I, IV, VI), Site-47 (II), Death Sea (III), Site-91 (IV)</div>
+    <div><span class="k">STUDIO:</span> Oganesson Studios — AAG Studios, AAG AI Maniac Builder</div>
+  </div>
+
+  <div class="footer">
+    THE ECHO<br>
+    A Tragedy of Hubris, Guilt, Betrayal, Sacrifice and the Cost of Closing the Rift<br>
+    © THE OGANESSON STUDIOS • 2026–Eternity<br>
+    <a href="storyline/index.html">Storyline hub</a> · <a href="../README.md">README</a>
+  </div>
+</div>
+</body>
+</html>
