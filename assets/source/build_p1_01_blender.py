@@ -539,21 +539,30 @@ def render_to(path, frame_func, *args):
     print(f"RENDERED {path} center={center} r={r}")
     return center, r
 
-# hero
-render_to(os.path.join(PREV, 'hero_front.png'), frame_scene)
-# closeups
-for node_name, fname in [('seat_pad','seat_straps.png'),('headrest','head_clamp.png'),
-                         ('vial_glass_0','serum_rig.png'),('control_panel','control_panel.png'),
-                         ('base_wheels','base_wheels.png')]:
-    render_to(os.path.join(PREV, fname), frame_object, node_name)
+import sys
+view = None
+if '--view' in sys.argv:
+    i = sys.argv.index('--view')
+    view = sys.argv[i+1]
 
-# dark preview: adjust world and lights
-world.node_tree.nodes['Background'].inputs['Color'].default_value = (0.02,0.02,0.025,1)
-world.node_tree.nodes['Background'].inputs['Strength'].default_value = 0.15
-key.data.energy = 120
-fill.data.energy = 40
-rim.data.energy = 200
-render_to(os.path.join(PREV, 'hero_dark.png'), frame_scene)
+name_map = {'hero_front':'hero_front.png','seat_straps':'seat_straps.png','head_clamp':'head_clamp.png','serum_rig':'serum_rig.png','control_panel':'control_panel.png','base_wheels':'base_wheels.png','hero_dark':'hero_dark.png'}
+view_map = {'hero_front':(frame_scene,()),'seat_straps':(frame_object,('seat_pad',)),'head_clamp':(frame_object,('headrest',)),'serum_rig':(frame_object,('vial_glass_0',)),'control_panel':(frame_object,('control_panel',)),'base_wheels':(frame_object,('base_wheels',)),'hero_dark':(frame_scene,())}
+
+def render_view(v):
+    if v == 'hero_dark':
+        world.node_tree.nodes['Background'].inputs['Color'].default_value = (0.02,0.02,0.025,1)
+        world.node_tree.nodes['Background'].inputs['Strength'].default_value = 0.15
+        key.data.energy = 300
+        fill.data.energy = 120
+        rim.data.energy = 400
+    fmap, args = view_map[v]
+    render_to(os.path.join(PREV, name_map[v]), fmap, *args)
+
+if view:
+    render_view(view)
+else:
+    for v in ['hero_front','seat_straps','head_clamp','serum_rig','control_panel','base_wheels','hero_dark']:
+        render_view(v)
 
 # restore lights for safety
 key.data.energy = 800
