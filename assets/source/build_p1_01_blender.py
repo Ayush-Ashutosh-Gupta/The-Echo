@@ -238,11 +238,11 @@ for k in range(20):
     tick_objs.append(o)
 join_objects(tick_objs, 'gauge_ticks')
 # gauge_needle (thin tapered bar at 30 degrees)
-needle = box('gauge_needle', 0.002, 0.001, 0.024, loc=(gx, gy+0.004, gz+0.004), mat=tick_black, bevel=0)
+needle = box('gauge_needle', 0.004, 0.002, 0.024, loc=(gx, gy+0.004, gz+0.004), mat=tick_black, bevel=0)
 needle.rotation_euler = (math.radians(30), 0, math.radians(30))
 bpy.ops.object.transform_apply(location=False, rotation=True, scale=False)
 # gauge_glass (clear, 2mm above dial)
-cyl('gauge_glass', 0.028, 0.002, loc=(gx, gy+0.008, gz+0.008), rot=(math.radians(30),0,0), mat=glass, seg=48)
+cyl('gauge_glass', 0.030, 0.003, loc=(gx, gy+0.008, gz+0.008), rot=(math.radians(30),0,0), mat=glass, seg=48)
 
 # buttons: 18mm, 4mm chamfer, 2x2 grid in front of gauge, raised 6mm
 button_colors = [button_red, button_amber, button_green, button_black]
@@ -251,7 +251,7 @@ for i in range(4):
     bx = cp_cx - 0.04 + (i%2)*0.08
     by = cp_cy - 0.04
     bz = cp_cz + 0.016 + (i//2)*0.06
-    b = cyl(button_names[i], 0.011, 0.012, loc=(bx, by, bz), rot=(math.radians(30),0,0), mat=button_colors[i], seg=24, bevel=0.004)
+    b = cyl(button_names[i], 0.011, 0.018, loc=(bx, by, bz), rot=(math.radians(30),0,0), mat=button_colors[i], seg=24, bevel=0.004)
 
 # toggles on left edge
 for i in range(2):
