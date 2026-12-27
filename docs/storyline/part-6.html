@@ -196,8 +196,12 @@ The killer has to mean it, and the victim has to let them. The rift reads intent
     els.forEach(function(el,i){ el.classList.add('reveal'); el.style.transitionDelay=(Math.min(i,8)*0.05)+'s'; });
     var io=new IntersectionObserver(function(entries){
       entries.forEach(function(e){ if(e.isIntersecting){ e.target.classList.add('in'); io.unobserve(e.target);} });
-    },{threshold:0.08, rootMargin:'0px 0px -40px 0px'});
+    },{threshold:0, rootMargin:'0px 0px 0px 0px'});
     els.forEach(function(el){ io.observe(el); });
+    function revealHash(){ var t=document.querySelector(location.hash); if(t){ t.classList.add('in'); } }
+    window.addEventListener('hashchange', revealHash);
+    if(location.hash){ revealHash(); }
+    setTimeout(function(){ els.forEach(function(el){ el.classList.add('in'); }); }, 3000);
   })();
 </script>
 </body>
