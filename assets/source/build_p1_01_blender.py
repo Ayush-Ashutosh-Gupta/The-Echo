@@ -454,16 +454,17 @@ def frame_target(target_names, v):
             bpy.context.view_layer.update()
             if abs(cov-0.75) < 0.002:
                 break
-    x0,x1,y0,y1 = project_corners(center,size)
-    cx = (x0+x1)/2; cy = (y0+y1)/2
-    dist = (cam.location-center).length
-    half_w = dist*math.tan(math.radians(16))
-    half_h = half_w/1.6
-    right = cam.matrix_world.to_3x3() @ Vector((1,0,0))
-    up = cam.matrix_world.to_3x3() @ Vector((0,0,1))
-    cam.location = cam.location + right*(cx-0.5)*2*half_w*0.5 + up*(cy-0.5)*2*half_h*0.5
-    cam.rotation_euler = (center - cam.location).to_track_quat('-Z','Y').to_euler()
-    bpy.context.view_layer.update()
+    if v != 'serum_rig':
+        x0,x1,y0,y1 = project_corners(center,size)
+        cx = (x0+x1)/2; cy = (y0+y1)/2
+        dist = (cam.location-center).length
+        half_w = dist*math.tan(math.radians(16))
+        half_h = half_w/1.6
+        right = cam.matrix_world.to_3x3() @ Vector((1,0,0))
+        up = cam.matrix_world.to_3x3() @ Vector((0,0,1))
+        cam.location = cam.location + right*(cx-0.5)*2*half_w*0.5 + up*(cy-0.5)*2*half_h*0.5
+        cam.rotation_euler = (center - cam.location).to_track_quat('-Z','Y').to_euler()
+        bpy.context.view_layer.update()
     if v in DIST_OVERRIDE:
         d = (cam.location - center).normalized()
         cam.location = center + d * DIST_OVERRIDE[v]
