@@ -11,13 +11,14 @@
     1.5,
     0.7
   ],
-  "triangles": 51944,
+  "triangles": 56296,
   "textures": [
     "concrete_color.png",
     "concrete_normal.png",
     "glass_color.png",
     "label_color.png",
     "leather_color.png",
+    "leather_mr.png",
     "leather_normal.png",
     "rubber_color.png",
     "serum_color.png",

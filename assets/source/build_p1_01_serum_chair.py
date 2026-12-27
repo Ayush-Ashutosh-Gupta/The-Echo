@@ -5,6 +5,7 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
 import trimesh
+from shapely.geometry import Point as ShapelyPoint
 from trimesh.visual.material import PBRMaterial
 from trimesh.visual import TextureVisuals
 
@@ -113,6 +114,11 @@ save_image("steel_normal.png", steel_normal)
 leather_color = make_color_texture([0.20, 0.12, 0.075], 40, [0.012, 0.010, 0.008], seed=4, scratches=True, grime=True, stains=True)
 leather_height = perlin_noise(TEX_SIZE, 48, seed=5) * 0.4 + perlin_noise(TEX_SIZE, 90, seed=6) * 0.1
 leather_normal = height_to_normal(leather_height, strength=3.0)
+leather_rough = np.clip(0.62 + (leather_height.astype(np.float32) - 0.5) * 0.18, 0.35, 0.85)
+mr = np.zeros((TEX_SIZE, TEX_SIZE, 3), dtype=np.uint8)
+mr[:, :, 1] = (leather_rough * 255).astype(np.uint8)
+mr[:, :, 2] = 0
+Image.fromarray(mr).save(os.path.join(TEX_DIR, "leather_mr.png"), optimize=True)
 save_image("leather_color.png", leather_color)
 save_image("leather_normal.png", leather_normal)
 
@@ -212,12 +218,14 @@ def uv_sphere(mesh):
     return np.column_stack([u, vv])
 
 
-def make_material(color_tex, normal_tex=None, metallic=0.9, roughness=0.35, alpha=1.0, emissive=None):
+def make_material(color_tex, normal_tex=None, metallic=0.9, roughness=0.35, alpha=1.0, emissive=None, mr_tex=None):
     img = Image.open(color_tex)
     nrm = Image.open(normal_tex) if normal_tex else None
+    mr_img = Image.open(mr_tex) if mr_tex else None
     mat = PBRMaterial(
         baseColorTexture=img,
         normalTexture=nrm,
+        metallicRoughnessTexture=mr_img,
         metallicFactor=metallic,
         roughnessFactor=roughness,
         alphaMode="BLEND" if alpha < 1.0 else "OPAQUE",
@@ -225,6 +233,15 @@ def make_material(color_tex, normal_tex=None, metallic=0.9, roughness=0.35, alph
     if emissive is not None:
         mat.emissiveFactor = emissive
     return mat
+
+
+def unique_material(base, name, roughness=None):
+    m = PBRMaterial()
+    m._data = dict(base._data)
+    m.name = name
+    if roughness is not None:
+        m.roughnessFactor = roughness
+    return m
 
 
 def apply_visual(mesh, mat, uv):
@@ -265,27 +282,39 @@ def sphere(radius, center, material, subdivisions=3):
 
 
 def curved_tube(points, radius, material, sections=16):
-    pts = [np.array(p, dtype=float) for p in points]
-    meshes = []
-    for a, b in zip(pts, pts[1:]):
-        vec = b - a
-        length = np.linalg.norm(vec)
-        if length < 1e-6:
-            continue
-        tube = trimesh.creation.cylinder(radius=radius, height=length, sections=sections)
-        zaxis = np.array([0, 0, 1])
-        axis = vec / length
-        rot_axis = np.cross(zaxis, axis)
-        if np.linalg.norm(rot_axis) < 1e-9:
-            rot_axis = np.array([1, 0, 0])
-        angle = math.acos(np.clip(np.dot(zaxis, axis), -1, 1))
-        T = trimesh.transformations.rotation_matrix(angle, rot_axis)
-        tube.apply_transform(T)
-        tube.apply_translation((a + b) / 2)
-        meshes.append(apply_visual(tube, material, uv_cylinder(tube)))
-    if not meshes:
-        return None
-    return trimesh.util.concatenate(meshes)
+    pts = np.array(points, dtype=float)
+    try:
+        from trimesh.path.simplify import resample_spline
+        path = resample_spline(pts, smooth=0.2, count=80)
+    except Exception:
+        path = pts
+    circle = ShapelyPoint(0, 0).buffer(radius, resolution=sections)
+    try:
+        mesh = trimesh.creation.sweep_polygon(circle, path, cap=False)
+    except Exception:
+        # fallback to segmented cylinders
+        meshes = []
+        for a, b in zip(pts, pts[1:]):
+            vec = b - a
+            length = np.linalg.norm(vec)
+            if length < 1e-6:
+                continue
+            tube = trimesh.creation.cylinder(radius=radius, height=length, sections=sections)
+            zaxis = np.array([0, 0, 1])
+            axis = vec / length
+            rot_axis = np.cross(zaxis, axis)
+            if np.linalg.norm(rot_axis) < 1e-9:
+                rot_axis = np.array([1, 0, 0])
+            angle = math.acos(np.clip(np.dot(zaxis, axis), -1, 1))
+            T = trimesh.transformations.rotation_matrix(angle, rot_axis)
+            tube.apply_transform(T)
+            tube.apply_translation((a + b) / 2)
+            meshes.append(apply_visual(tube, material, uv_cylinder(tube)))
+        if not meshes:
+            return None
+        return trimesh.util.concatenate(meshes)
+    mesh.apply_translation(np.array([0, 0, 0]))
+    return apply_visual(mesh, material, uv_box(mesh))
 
 
 # materials
@@ -294,7 +323,8 @@ steel_mat = make_material(os.path.join(TEX_DIR, "steel_color.png"),
                           metallic=0.93, roughness=0.34)
 leather_mat = make_material(os.path.join(TEX_DIR, "leather_color.png"),
                             os.path.join(TEX_DIR, "leather_normal.png"),
-                            metallic=0.03, roughness=0.68)
+                            metallic=0.03, roughness=0.68,
+                            mr_tex=os.path.join(TEX_DIR, "leather_mr.png"))
 rubber_mat = make_material(os.path.join(TEX_DIR, "rubber_color.png"),
                           metallic=0.02, roughness=0.86)
 glass_mat = make_material(os.path.join(TEX_DIR, "glass_color.png"),
@@ -315,7 +345,7 @@ scene = trimesh.Scene()
 
 # ---------- Floor base and castors ----------
 base_w, base_h, base_d = 0.66, 0.055, 0.66
-scene.add_geometry(rounded_box([base_w, base_h, base_d], [0, base_h / 2, 0], steel_mat, subdivisions=2), node_name="base_plate")
+scene.add_geometry(rounded_box([base_w, base_h, base_d], [0, base_h / 2, 0], unique_material(steel_mat, "base_plate", roughness=0.35), subdivisions=2), node_name="base_plate")
 scene.add_geometry(box([0.16, 0.001, 0.08], [0.18, base_h + 0.001, 0.20], stencil_mat), node_name="base_stencil")
 
 castor_positions = [(-0.25, -0.25), (0.25, -0.25), (-0.25, 0.25), (0.25, 0.25), (0.0, 0.0)]
@@ -347,7 +377,7 @@ for x in (-0.22, 0.22):
 
 # ---------- Padded seat ----------
 seat_y = cradle_y + 0.10
-scene.add_geometry(rounded_box([0.46, 0.11, 0.46], [0, seat_y, 0], leather_mat, subdivisions=3), node_name="seat_pad")
+scene.add_geometry(rounded_box([0.46, 0.11, 0.46], [0, seat_y, 0], unique_material(leather_mat, "seat_pad"), subdivisions=3), node_name="seat_pad")
 for x in (-0.20, 0.20):
     scene.add_geometry(rounded_box([0.06, 0.09, 0.40], [x, seat_y + 0.01, 0], leather_mat, subdivisions=3), node_name=f"seat_bolster_{x}")
 for yy in (seat_y - 0.03, seat_y - 0.01, seat_y + 0.01, seat_y + 0.03):
@@ -356,7 +386,7 @@ for yy in (seat_y - 0.03, seat_y - 0.01, seat_y + 0.01, seat_y + 0.03):
 # ---------- Padded back ----------
 back_y = seat_y + 0.42
 scene.add_geometry(rounded_box([0.44, 0.72, 0.09], [0, back_y, -0.20], leather_mat, subdivisions=3), node_name="back_pad")
-scene.add_geometry(rounded_box([0.28, 0.12, 0.08], [0, back_y + 0.34, -0.18], leather_mat, subdivisions=3), node_name="headrest")
+scene.add_geometry(rounded_box([0.28, 0.12, 0.08], [0, back_y + 0.34, -0.18], unique_material(leather_mat, "headrest", roughness=0.69), subdivisions=3), node_name="headrest")
 # head clamp
 for x in (-0.13, 0.13):
     scene.add_geometry(rounded_box([0.04, 0.10, 0.06], [x, back_y + 0.34, -0.14], leather_mat, subdivisions=3), node_name=f"head_clamp_pad_{x}")
@@ -426,9 +456,10 @@ vial_positions = [
     (man_x + 0.02, man_y - 0.11, man_z + 0.03),
 ]
 for i, (x, y, z) in enumerate(vial_positions):
-    scene.add_geometry(cylinder(0.016, 0.11, [x, y, z], glass_mat, sections=40), node_name=f"vial_glass_{i}")
+    vial_mat = unique_material(glass_mat, f"vial_glass_{i}") if i == 0 else glass_mat
+    scene.add_geometry(cylinder(0.016, 0.11, [x, y, z], vial_mat, sections=40), node_name=f"vial_glass_{i}")
     scene.add_geometry(cylinder(0.013, 0.08, [x, y - 0.01, z], serum_mat, sections=40), node_name=f"vial_liquid_{i}")
-    scene.add_geometry(sphere(0.017, [x, y + 0.06, z], rubber_mat, subdivisions=2), node_name=f"vial_stopper_{i}")
+    scene.add_geometry(sphere(0.017, [x, y + 0.06, z], rubber_mat, subdivisions=3), node_name=f"vial_stopper_{i}")
     scene.add_geometry(box([0.028, 0.036, 0.001], [x + 0.017, y, z], label_mat), node_name=f"vial_label_{i}")
     drip = trimesh.creation.cylinder(radius=0.002, height=0.03, sections=12)
     drip.apply_translation([x, y - 0.07, z])
@@ -449,7 +480,7 @@ for i, (x, y, z) in enumerate(vial_positions):
 panel_x = -0.30
 panel_y = seat_y + 0.20
 panel_z = 0.18
-scene.add_geometry(rounded_box([0.18, 0.14, 0.05], [panel_x, panel_y, panel_z], steel_mat, subdivisions=2), node_name="control_panel")
+scene.add_geometry(rounded_box([0.18, 0.14, 0.05], [panel_x, panel_y, panel_z], unique_material(steel_mat, "control_panel", roughness=0.33), subdivisions=2), node_name="control_panel")
 scene.add_geometry(box([0.10, 0.04, 0.002], [panel_x, panel_y + 0.02, panel_z + 0.026], rubber_mat), node_name="readout")
 readout_glow = box([0.09, 0.03, 0.001], [panel_x, panel_y + 0.02, panel_z + 0.027], serum_mat)
 scene.add_geometry(readout_glow, node_name="readout_glow")
@@ -475,8 +506,48 @@ floor_drip.apply_translation([0.18, 0.001, 0.12])
 floor_drip.visual = TextureVisuals(uv=uv_cylinder(floor_drip), material=serum_mat)
 scene.add_geometry(floor_drip, node_name="floor_drip")
 
+def add_glass_transmission(glb_path):
+    import struct, json
+    data = open(glb_path, "rb").read()
+    magic, version, length = struct.unpack("<III", data[:12])
+    offset = 12
+    c0len, c0type = struct.unpack("<II", data[offset:offset + 8]); offset += 8
+    json_bytes = data[offset:offset + c0len]; offset += c0len
+    c1len, c1type = struct.unpack("<II", data[offset:offset + 8]); offset += 8
+    bin_bytes = data[offset:offset + c1len]
+    jd = json.loads(json_bytes)
+    mats = jd.get("materials", [])
+    changed = False
+    for m in mats:
+        name = (m.get("name") or "").lower()
+        if "glass" in name or m.get("alphaMode") == "BLEND":
+            m.setdefault("extensions", {})
+            m["extensions"]["KHR_materials_transmission"] = {"transmissionFactor": 0.92}
+            m["extensions"]["KHR_materials_ior"] = {"ior": 1.5}
+            m["extensions"]["KHR_materials_volume"] = {
+                "thicknessFactor": 0.02,
+                "attenuationColor": [0.9, 1.0, 0.95],
+                "attenuationDistance": 0.5,
+            }
+            changed = True
+    if changed:
+        exts = set(jd.get("extensionsUsed", []))
+        exts.update(["KHR_materials_transmission", "KHR_materials_ior", "KHR_materials_volume"])
+        jd["extensionsUsed"] = sorted(exts)
+        new_json = json.dumps(jd, separators=(",", ":")).encode("utf-8")
+        pad = (4 - (len(new_json) % 4)) % 4
+        new_json += b" " * pad
+        with open(glb_path, "wb") as f:
+            f.write(struct.pack("<III", 0x46546C67, 2, 12 + 8 + len(new_json) + 8 + len(bin_bytes)))
+            f.write(struct.pack("<II", len(new_json), 0x4E4F534A))
+            f.write(new_json)
+            f.write(struct.pack("<II", len(bin_bytes), 0x004E4942))
+            f.write(bin_bytes)
+
+
 out_path = os.path.join(MODEL_DIR, "p1-01-serum-chair.glb")
 scene.export(out_path)
+add_glass_transmission(out_path)
 print("Exported", out_path, os.path.getsize(out_path))
 
 tri_count = sum(len(g.faces) for g in scene.geometry.values())
