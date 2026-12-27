@@ -195,7 +195,7 @@ for side in (-1, 1):
     tube(f'arm_support_{side}', (x, 0, 0.47), (x, 0, 0.78), r=0.018, mat=frame_mat, seg=12)
 
 # control panel assembly on RIGHT armrest top face
-cp_cx, cp_cy, cp_cz = 0.30, 0.0, 0.835
+cp_cx, cp_cy, cp_cz = 0.30, 0.0, 0.865
 # housing 0.20 x 0.02 x 0.15, tilted 30 deg toward sitter
 housing = box('cp_housing', 0.20, 0.02, 0.15, loc=(cp_cx, cp_cy, cp_cz), mat=panel_mat, bevel=0.004, rot=(math.radians(30),0,0))
 # recessed face plate on top
