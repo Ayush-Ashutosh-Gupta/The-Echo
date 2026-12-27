@@ -224,7 +224,7 @@ box('panel_face', 0.18, 0.002, 0.13, loc=(cp_cx, cp_cy+0.005, cp_cz-0.005), mat=
 # gauge position (back of face)
 gx, gy, gz = cp_cx, cp_cy+0.06, cp_cz+0.03
 # gauge_bezel
-tor('gauge_bezel', 0.030, 0.003, loc=(gx, gy, gz), rot=(math.radians(30),0,0), mat=brushed, seg=48)
+tor('gauge_bezel', 0.030, 0.001, loc=(gx, gy, gz), rot=(math.radians(30),0,0), mat=brushed, seg=48)
 # gauge_dial (white face)
 cyl('gauge_dial', 0.028, 0.003, loc=(gx, gy+0.003, gz+0.003), rot=(math.radians(30),0,0), mat=dial_white, seg=48)
 # gauge_ticks: 20 small raised bars
@@ -251,7 +251,7 @@ for i in range(4):
     bx = cp_cx - 0.04 + (i%2)*0.08
     by = cp_cy - 0.12
     bz = cp_cz - 0.01 + (i//2)*0.06
-    b = cyl(button_names[i], 0.009, 0.006, loc=(bx, by+0.003, bz+0.003), rot=(math.radians(30),0,0), mat=button_colors[i], seg=24, bevel=0.004)
+    b = cyl(button_names[i], 0.009, 0.015, loc=(bx, by+0.003, bz+0.003), rot=(math.radians(30),0,0), mat=button_colors[i], seg=24, bevel=0.004)
     # raise 6mm: move up
     b.location = (bx, by+0.012, bz+0.012)
 
