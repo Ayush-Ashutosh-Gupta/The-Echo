@@ -6,26 +6,12 @@
 <title>The Echo — The Complete Story</title>
 <link rel="stylesheet" href="style.css">
 
-<style>
-  .story-hero { text-align: center; padding: 30px 0 50px; border-bottom: 1px solid var(--border); margin-bottom: 40px; background: linear-gradient(180deg, rgba(0,255,170,0.05), transparent 70%); }
-  .story-hero .kicker { font-family: "Consolas","Courier New",monospace; font-size: 0.8rem; letter-spacing: 6px; color: var(--serum); text-transform: uppercase; }
-  .story-hero h1 { font-size: 3.4rem; margin: 12px 0 6px; }
-  section { margin-bottom: 20px; }
-  .part-divider { margin: 80px 0 40px; padding: 24px 28px; background: rgba(0,255,170,0.04); border: 1px solid var(--border); border-left: 4px solid var(--serum); }
-  .part-divider .num { font-family: "Consolas","Courier New",monospace; font-size: 0.78rem; letter-spacing: 4px; color: var(--serum); }
-  .part-divider h2 { margin: 6px 0 0; border: none; padding: 0; font-size: 1.8rem; }
-  .toc { margin: 24px 0 40px; padding: 20px 24px; background: rgba(0,0,0,0.3); border: 1px dashed rgba(255,255,255,0.12); }
-  .toc a { display: block; padding: 4px 0; color: var(--text); font-family: "Consolas","Courier New",monospace; font-size: 0.85rem; letter-spacing: 1px; }
-  .toc a:hover { color: var(--serum); }
-  .toc .t { color: var(--serum); }
-  hr.part-break { border: none; border-top: 2px solid var(--border); margin: 60px 0; }
-  .pull { font-style: italic; color: var(--text-bright); border-left: 3px solid var(--blood-bright); padding-left: 18px; margin: 24px 0; }
-</style>
-
 </head>
 <body>
+<div class="progress" id="progress"></div>
 <div class="vignette"></div>
 <div class="scanlines"></div>
+<div class="fog"></div>
 <div class="wrap">
   <div class="stamp">COMPLETE STORY // CLASSIFIED</div>
 
@@ -518,5 +504,18 @@
     <a href="storyline/index.html">Storyline hub</a> · <a href="gdd.html">GDD</a> · <a href="../README.md">README</a>
   </div>
 </div>
+<script>
+  (function(){
+    var bar=document.getElementById('progress');
+    function update(){
+      var h=document.documentElement;
+      var scrolled=h.scrollTop||document.body.scrollTop;
+      var total=(h.scrollHeight-h.clientHeight)||1;
+      bar.style.width=(scrolled/total*100)+'%';
+    }
+    window.addEventListener('scroll',update,{passive:true});
+    update();
+  })();
+</script>
 </body>
 </html>

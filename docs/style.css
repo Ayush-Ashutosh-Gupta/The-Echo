@@ -15,6 +15,9 @@
   --text-bright: #f2f5f8;
   --accent: #5eead4;
   --shadow: 0 0 60px rgba(0, 0, 0, 0.6);
+  --font-prose: Georgia, "Times New Roman", "Iowan Old Style", "Palatino Linotype", serif;
+  --font-ui: "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: "Consolas", "Courier New", monospace;
 }
 
 * { box-sizing: border-box; }
@@ -23,7 +26,7 @@ html, body {
   margin: 0; padding: 0;
   background: var(--bg);
   color: var(--text);
-  font-family: "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+  font-family: var(--font-ui);
   line-height: 1.7;
   -webkit-font-smoothing: antialiased;
 }
@@ -43,9 +46,21 @@ body {
 .scanlines {
   position: fixed; top: 0; left: 0; width: 100%; height: 100%;
   background: linear-gradient(rgba(18,16,16,0) 50%, rgba(0,0,0,0.08) 50%),
-              linear-gradient(90deg, rgba(255,0,0,0.02), rgba(0,255,0,0.005), rgba(0,0,255,0.02));
+              linear-gradient(90deg, rgba(255,0,0,0.02), rgba(0,255,0,0.005), rgba(255,0,0,0.02));
   background-size: 100% 3px, 3px 100%;
   z-index: 2; pointer-events: none; opacity: 0.5;
+}
+.fog {
+  position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+  background:
+    radial-gradient(ellipse at 30% 40%, rgba(0, 255, 170, 0.025), transparent 60%),
+    radial-gradient(ellipse at 70% 70%, rgba(139, 0, 0, 0.03), transparent 55%);
+  z-index: 3; pointer-events: none;
+  animation: fogDrift 18s ease-in-out infinite alternate;
+}
+@keyframes fogDrift {
+  0% { transform: translate(0, 0) scale(1); opacity: 0.6; }
+  100% { transform: translate(-2%, 1%) scale(1.05); opacity: 0.9; }
 }
 
 .wrap {
@@ -75,11 +90,11 @@ body {
   font-size: 1.05rem;
   opacity: 0.55;
   pointer-events: none;
-  font-family: "Consolas", "Courier New", monospace;
+  font-family: var(--font-mono);
 }
 
 .agency-header {
-  font-family: "Consolas", "Courier New", monospace;
+  font-family: var(--font-mono);
   font-size: 0.78rem;
   letter-spacing: 5px;
   color: var(--serum);
@@ -132,6 +147,7 @@ p {
   margin-bottom: 22px;
   text-align: justify;
   hyphens: auto;
+  font-family: var(--font-prose);
 }
 
 .lede {
@@ -142,6 +158,19 @@ p {
   border-left: 2px solid var(--serum);
   padding-left: 18px;
   margin: 24px 0 32px;
+  font-family: var(--font-prose);
+}
+
+/* Drop caps on the first paragraph after a heading and on ledes. */
+.lede::first-letter,
+h2 + p::first-letter {
+  font-family: var(--font-prose);
+  font-size: 3.2em;
+  line-height: 0.85;
+  float: left;
+  padding: 4px 8px 0 0;
+  color: var(--serum);
+  font-weight: 700;
 }
 
 .locked {
@@ -150,10 +179,22 @@ p {
   border-left: 3px solid var(--serum);
   padding: 14px 18px;
   margin: 18px 0;
-  font-family: "Consolas", "Courier New", monospace;
+  font-family: var(--font-mono);
   font-size: 1.02rem;
   color: var(--text-bright);
   line-height: 1.55;
+  position: relative;
+}
+.locked::before {
+  content: "TRANSCRIPT // LOCKED";
+  position: absolute;
+  top: -9px;
+  left: 14px;
+  background: var(--paper);
+  padding: 0 8px;
+  font-size: 0.62rem;
+  letter-spacing: 3px;
+  color: var(--serum);
 }
 .locked .speaker {
   display: block;
@@ -174,7 +215,7 @@ p {
 }
 .credits .line {
   display: block;
-  font-family: "Consolas", "Courier New", monospace;
+  font-family: var(--font-mono);
   font-size: 1.05rem;
   color: var(--text-bright);
   margin: 8px 0;
@@ -187,7 +228,7 @@ p {
   padding: 12px 14px;
   background: rgba(0,0,0,0.35);
   border: 1px solid var(--border-soft);
-  font-family: "Consolas", "Courier New", monospace;
+  font-family: var(--font-mono);
   font-size: 0.78rem;
   letter-spacing: 1.5px;
   text-transform: uppercase;
@@ -207,14 +248,14 @@ p {
   padding: 24px;
   background: rgba(0,0,0,0.3);
   border: 1px dashed rgba(255,255,255,0.12);
-  font-family: "Consolas", "Courier New", monospace;
+  font-family: var(--font-mono);
   font-size: 0.86rem;
   line-height: 1.9;
 }
 .meta .k { color: var(--serum); }
 
 ul.clean, ol.clean { padding-left: 22px; margin-bottom: 22px; }
-ul.clean li, ol.clean li { margin-bottom: 8px; color: var(--text); }
+ul.clean li, ol.clean li { margin-bottom: 8px; color: var(--text); font-family: var(--font-prose); }
 ul.clean li strong, ol.clean li strong { color: var(--text-bright); }
 
 .table {
@@ -232,7 +273,7 @@ ul.clean li strong, ol.clean li strong { color: var(--text-bright); }
 .table th {
   background: rgba(0, 255, 170, 0.06);
   color: var(--serum);
-  font-family: "Consolas", "Courier New", monospace;
+  font-family: var(--font-mono);
   letter-spacing: 1.5px;
   text-transform: uppercase;
   font-size: 0.78rem;
@@ -245,7 +286,7 @@ ul.clean li strong, ol.clean li strong { color: var(--text-bright); }
   padding: 18px 22px;
   margin: 24px 0;
   color: #ff9999;
-  font-family: "Consolas", "Courier New", monospace;
+  font-family: var(--font-mono);
   font-size: 0.95rem;
 }
 
@@ -255,7 +296,7 @@ ul.clean li strong, ol.clean li strong { color: var(--text-bright); }
   background: rgba(0,0,0,0.35);
   border: 1px dashed rgba(255,255,255,0.1);
   text-align: center;
-  font-family: "Consolas", "Courier New", monospace;
+  font-family: var(--font-mono);
   font-size: 0.82rem;
   line-height: 1.9;
   color: var(--text-dim);
@@ -267,9 +308,89 @@ a:hover { text-decoration: underline; }
 hr.rule { border: none; border-top: 1px solid var(--border-soft); margin: 40px 0; }
 
 code.inline {
-  font-family: "Consolas", "Courier New", monospace;
+  font-family: var(--font-mono);
   background: rgba(0,0,0,0.4);
   padding: 1px 6px;
   border: 1px solid var(--border-soft);
   font-size: 0.92em;
 }
+
+/* Reading progress bar (used on the complete story page). */
+.progress {
+  position: fixed; top: 0; left: 0; height: 3px; width: 0%;
+  background: linear-gradient(90deg, var(--serum-dim), var(--serum));
+  z-index: 10; box-shadow: 0 0 12px var(--serum);
+  transition: width 0.1s linear;
+}
+
+/* Part dividers for the complete story page. */
+.part-divider {
+  margin: 80px 0 40px;
+  padding: 24px 28px;
+  background: rgba(0, 255, 170, 0.04);
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--serum);
+  position: relative;
+}
+.part-divider .num {
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  letter-spacing: 4px;
+  color: var(--serum);
+}
+.part-divider h2 {
+  margin: 6px 0 0;
+  border: none;
+  padding: 0;
+  font-size: 1.8rem;
+}
+
+.toc {
+  margin: 24px 0 40px;
+  padding: 20px 24px;
+  background: rgba(0, 0, 0, 0.3);
+  border: 1px dashed rgba(255, 255, 255, 0.12);
+}
+.toc a {
+  display: block;
+  padding: 6px 0;
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: 0.85rem;
+  letter-spacing: 1px;
+  border-bottom: 1px dotted var(--border-soft);
+}
+.toc a:last-child { border-bottom: none; }
+.toc a:hover { color: var(--serum); }
+.toc .t { color: var(--serum); }
+
+hr.part-break {
+  border: none;
+  border-top: 2px solid var(--border);
+  margin: 60px 0;
+}
+
+.pull {
+  font-style: italic;
+  color: var(--text-bright);
+  border-left: 3px solid var(--blood-bright);
+  padding-left: 18px;
+  margin: 24px 0;
+  font-family: var(--font-prose);
+}
+
+.story-hero {
+  text-align: center;
+  padding: 30px 0 50px;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 40px;
+  background: linear-gradient(180deg, rgba(0,255,170,0.05), transparent 70%);
+}
+.story-hero .kicker {
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  letter-spacing: 6px;
+  color: var(--serum);
+  text-transform: uppercase;
+}
+.story-hero h1 { font-size: 3.4rem; margin: 12px 0 6px; }
