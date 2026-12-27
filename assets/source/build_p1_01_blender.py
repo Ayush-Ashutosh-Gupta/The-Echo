@@ -249,9 +249,9 @@ button_colors = [button_red, button_amber, button_green, button_black]
 button_names = ['button_red','button_amber','button_green','button_black']
 for i in range(4):
     bx = cp_cx - 0.04 + (i%2)*0.08
-    by = cp_cy - 0.12
+    by = cp_cy - 0.08
     bz = cp_cz - 0.01 + (i//2)*0.06
-    b = cyl(button_names[i], 0.009, 0.015, loc=(bx, by+0.003, bz+0.003), rot=(math.radians(30),0,0), mat=button_colors[i], seg=24, bevel=0.004)
+    b = cyl(button_names[i], 0.011, 0.015, loc=(bx, by+0.003, bz+0.003), rot=(math.radians(30),0,0), mat=button_colors[i], seg=24, bevel=0.004)
     # raise 6mm: move up
     b.location = (bx, by+0.012, bz+0.012)
 
