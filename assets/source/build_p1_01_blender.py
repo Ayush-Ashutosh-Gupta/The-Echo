@@ -365,4 +365,3 @@ bpy.ops.export_scene.gltf(
 )
 print("EXPORTED", MODEL)
 print("TRIS", sum(len(o.data.polygons) for o in bpy.data.objects if o.type=='MESH'))
-PY
