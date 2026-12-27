@@ -200,7 +200,7 @@ cp.rotation_euler = (math.radians(30), 0, 0)
 # gauge 60mm: bezel, glass, needle, tick ring
 tor('gauge_bezel', 0.030, 0.006, loc=(cp_cx, cp_cy+0.02, cp_cz+0.02), rot=(math.radians(30),0,0), mat=brushed, seg=32)
 cyl('gauge', 0.030, 0.010, loc=(cp_cx, cp_cy+0.02, cp_cz+0.02), rot=(math.radians(30),0,0), mat=frame_mat, seg=32)
-cyl('gauge_face', 0.028, 0.002, loc=(cp_cx, cp_cy+0.02, cp_cz+0.02), rot=(math.radians(30),0,0), mat=cap_mat, seg=32)
+cyl('gauge_face', 0.028, 0.002, loc=(cp_cx, cp_cy+0.02, cp_cz+0.02), rot=(math.radians(30),0,0), mat=plastic, seg=32)
 cyl('gauge_glass', 0.028, 0.003, loc=(cp_cx, cp_cy+0.025, cp_cz+0.025), rot=(math.radians(30),0,0), mat=glass, seg=32)
 needle = box('gauge_needle', 0.002, 0.024, 0.002, loc=(cp_cx, cp_cy+0.025, cp_cz+0.026), mat=brushed, bevel=0)
 needle.rotation_euler = (math.radians(30), 0, math.radians(30))
@@ -213,11 +213,11 @@ for i in range(4):
     bz = cp_cz - 0.03 + (i//2)*0.04
     b = cyl(f'button_{i}', 0.009, 0.010, loc=(bx, by, bz), rot=(math.radians(30),0,0), mat=rubber, seg=16)
     sph(f'button_cap_{i}', 0.008, loc=(bx, by+0.003, bz+0.003), mat=plastic, seg=12)
-# switches with levers on sides
+# switches with levers on sides (top)
 for i in range(2):
-    sx = cp_cx + (i*2-1)*0.08
-    sy = cp_cy
-    sz = cp_cz - 0.04
+    sx = cp_cx + (i*2-1)*0.07
+    sy = cp_cy + 0.01
+    sz = cp_cz + 0.05
     box(f'switch_{i}', 0.012, 0.018, 0.01, loc=(sx, sy, sz), mat=plastic, bevel=0.002, rot=(math.radians(30),0,0))
     tube(f'switch_lever_{i}', (sx, sy, sz), (sx, sy+0.02, sz+0.025), r=0.003, mat=brushed, seg=8)
 # readout below buttons
