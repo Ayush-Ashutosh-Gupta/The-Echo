@@ -123,7 +123,7 @@ def join_objects(objs, name):
 # ---------------------------------------------------------------- setup
 clear_scene()
 bpy.context.scene.render.engine = 'CYCLES'
-bpy.context.scene.cycles.samples = 160
+bpy.context.scene.cycles.samples = 80
 bpy.context.scene.cycles.use_denoising = False
 bpy.context.scene.render.resolution_x = 1600
 bpy.context.scene.render.resolution_y = 1000
