@@ -201,7 +201,7 @@ housing = box('cp_housing', 0.20, 0.02, 0.15, loc=(cp_cx, cp_cy, cp_cz), mat=pan
 # recessed face plate on top
 face = box('control_panel', 0.18, 0.002, 0.13, loc=(cp_cx, cp_cy+0.005, cp_cz+0.005), mat=panel_mat, bevel=0.002, rot=(math.radians(30),0,0))
 # gauge at back of face: bezel, dial, ticks, needle, glass
-gx, gy, gz = cp_cx, cp_cy+0.02, cp_cz+0.03
+gx, gy, gz = cp_cx, cp_cy+0.04, cp_cz+0.03
 tor('gauge_bezel', 0.030, 0.004, loc=(gx, gy, gz), rot=(math.radians(30),0,0), mat=brushed, seg=48)
 cyl('gauge', 0.030, 0.020, loc=(gx, gy, gz), rot=(math.radians(30),0,0), mat=frame_mat, seg=48)
 cyl('gauge_dial', 0.028, 0.003, loc=(gx, gy+0.003, gz+0.003), rot=(math.radians(30),0,0), mat=dial_white, seg=48)
@@ -219,8 +219,8 @@ cyl('gauge_glass', 0.028, 0.002, loc=(gx, gy+0.008, gz+0.008), rot=(math.radians
 button_colors = [button_red, button_amber, button_green, button_black]
 for i in range(4):
     bx = cp_cx - 0.03 + (i%2)*0.06
-    by = cp_cy - 0.05
-    bz = cp_cz - 0.01 + (i//2)*0.04
+    by = cp_cy - 0.06
+    bz = cp_cz - 0.02 + (i//2)*0.04
     b = cyl(f'button_{i}', 0.009, 0.014, loc=(bx, by, bz), rot=(math.radians(30),0,0), mat=rubber, seg=24)
     cap = cyl(f'button_cap_{i}', 0.009, 0.012, loc=(bx, by+0.006, bz+0.006), rot=(math.radians(30),0,0), mat=button_colors[i], seg=24)
     # chamfer via bevel not applied to cyl; add a small torus ring
@@ -235,11 +235,11 @@ for i in range(2):
     lever.rotation_euler = (math.radians(20),0,0)
     sph(f'toggle_ball_{i}', 0.004, loc=(tx-0.01, ty+0.018, tz+0.03), mat=brushed, seg=12)
 # readout 0.06 x 0.03 under gauge
-box('readout', 0.08, 0.004, 0.035, loc=(cp_cx, cp_cy-0.04, cp_cz-0.04), mat=glass, bevel=0.002, rot=(math.radians(30),0,0))
+box('readout', 0.08, 0.004, 0.035, loc=(cp_cx, cp_cy-0.06, cp_cz-0.04), mat=glass, bevel=0.002, rot=(math.radians(30),0,0))
 # digits "118" as emissive amber boxes
 for j, digit in enumerate('118'):
     dx = cp_cx - 0.02 + j*0.02
-    box(f'readout_digit_{j}', 0.009, 0.005, 0.025, loc=(dx, cp_cy-0.038, cp_cz-0.04), mat=glow_amber, bevel=0.001, rot=(math.radians(30),0,0))
+    box(f'readout_digit_{j}', 0.009, 0.005, 0.025, loc=(dx, cp_cy-0.058, cp_cz-0.04), mat=glow_amber, bevel=0.001, rot=(math.radians(30),0,0))
 
 # serum rack behind headrest, 0.06 clear of back panel
 rack_y = -0.285
