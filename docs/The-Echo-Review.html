@@ -1,0 +1,689 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CONFIDENTIAL | The Echo — Review Copy</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Montserrat:wght@300;700;900&family=Special+Elite&family=Courier+Prime&display=swap');
+
+:root {
+  --serum: #00ffaa;
+  --blood: #8b0000;
+  --paper: #12151a;
+  --ink: #05070a;
+  --text-main: #d6d3cc;
+  --text-dim: #9aa0a6;
+  --border: rgba(0,255,170,0.12);
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0; padding: 0;
+  background: var(--ink);
+  color: var(--text-main);
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 18px;
+  line-height: 1.75;
+  -webkit-font-smoothing: antialiased;
+}
+
+.vignette { position: fixed; inset: 0; background: radial-gradient(circle, transparent 20%, #000 110%); z-index: 10; pointer-events: none; }
+.scanlines { position: fixed; inset: 0; background: linear-gradient(rgba(18,16,16,0) 50%, rgba(0,0,0,0.1) 50%), linear-gradient(90deg, rgba(255,0,0,0.03), rgba(0,255,0,0.01), rgba(0,0,255,0.03)); background-size: 100% 3px, 3px 100%; z-index: 11; pointer-events: none; opacity: 0.6; }
+.grain { position: fixed; inset: 0; z-index: 12; pointer-events: none; opacity: 0.07; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); }
+.fog { position: fixed; inset: 0; z-index: 9; pointer-events: none; background: radial-gradient(ellipse at 50% 0%, rgba(0,255,170,0.04), transparent 60%); }
+
+.progress { position: fixed; top: 0; left: 0; height: 2px; width: 0; background: var(--serum); z-index: 100; box-shadow: 0 0 8px var(--serum); }
+
+.wrap { max-width: 960px; margin: 60px auto; background: var(--paper); border: 1px solid var(--border); padding: 80px 70px; position: relative; z-index: 20; box-shadow: 0 0 140px rgba(0,0,0,1), 0 0 40px rgba(0,255,170,0.05); }
+
+.stamp { position: absolute; top: 50px; right: 50px; border: 4px solid var(--blood); color: var(--blood); padding: 14px 32px; font-weight: 900; text-transform: uppercase; transform: rotate(13deg); font-size: 1.7rem; opacity: 0.65; pointer-events: none; font-family: 'Special Elite', monospace; letter-spacing: 2px; }
+
+.agency-header { font-family: 'Courier Prime', monospace; font-size: 0.82rem; letter-spacing: 6px; color: var(--serum); text-transform: uppercase; }
+
+.cover { border-bottom: 2px solid var(--serum); padding-bottom: 30px; margin-bottom: 70px; }
+
+.story-hero { margin: 20px 0; }
+.kicker { font-family: 'Courier Prime', monospace; color: var(--serum); letter-spacing: 4px; text-transform: uppercase; font-size: 0.9rem; }
+h1 { font-family: 'Montserrat', sans-serif; font-weight: 900; font-size: 3.6rem; margin: 12px 0; letter-spacing: -2.5px; color: #fff; line-height: 1.05; }
+h1 .sub { display: block; font-size: 1.4rem; font-weight: 300; letter-spacing: 2px; color: var(--serum); margin-top: 8px; font-family: 'Montserrat', sans-serif; }
+h2 { font-family: 'Montserrat', sans-serif; font-weight: 900; text-transform: uppercase; color: var(--serum); letter-spacing: 3.5px; font-size: 1.75rem; margin-top: 85px; border-left: 6px solid var(--serum); padding-left: 25px; }
+h3 { font-family: 'Montserrat', sans-serif; color: #fff; text-transform: uppercase; letter-spacing: 2.5px; font-size: 1.2rem; margin-top: 55px; }
+p { margin-bottom: 32px; text-align: justify; hyphens: auto; }
+.lede { font-style: italic; color: var(--text-dim); }
+
+.nav { font-family: 'Courier Prime', monospace; font-size: 0.9rem; margin: 20px 0; }
+.nav a { color: var(--serum); text-decoration: none; margin: 0 6px; }
+.nav a:hover { text-decoration: underline; }
+.nav .sep { color: var(--text-dim); }
+.nav .active { color: #fff; }
+
+.toc { margin: 20px 0; }
+.toc a { display: block; padding: 6px 0; color: var(--text-main); text-decoration: none; border-bottom: 1px dashed var(--border); font-family: 'Courier Prime', monospace; font-size: 0.95rem; }
+.toc a:hover { color: var(--serum); }
+.toc .t { color: var(--serum); font-weight: bold; }
+
+.rule { border: none; border-top: 1px dashed var(--border); margin: 40px 0; }
+
+.locked { background: rgba(0,0,0,0.35); border: 1px dashed rgba(255,255,255,0.12); padding: 20px 24px; margin: 24px 0; transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease; }
+.locked:hover { border-color: var(--serum); box-shadow: 0 0 20px rgba(0,255,170,0.08); transform: translateY(-1px); }
+.locked-bar { border-bottom: 1px solid var(--serum); padding-bottom: 8px; margin-bottom: 12px; }
+.speaker { font-family: 'Courier Prime', monospace; color: var(--serum); text-transform: uppercase; letter-spacing: 3px; font-size: 0.85rem; }
+.locked-quote { font-family: 'Special Elite', monospace; color: #e8e6e1; font-size: 1.15rem; }
+.locked-quote .line { display: block; }
+
+.credits { text-align: center; font-family: 'Courier Prime', monospace; font-size: 0.95rem; line-height: 1.9; padding: 40px; background: rgba(0,0,0,0.3); border: 1px dashed rgba(255,255,255,0.1); margin-top: 40px; }
+.credits .line { display: block; margin: 6px 0; }
+
+.footer { margin-top: 100px; padding: 40px; background: rgba(0,0,0,0.3); border: 1px dashed rgba(255,255,255,0.1); text-align: center; font-family: 'Courier Prime', monospace; font-size: 0.9rem; line-height: 1.9; }
+.footer a { color: var(--serum); }
+
+.meta-container { margin-top: 40px; padding: 24px; background: rgba(0,0,0,0.3); border: 1px dashed rgba(255,255,255,0.1); }
+.meta-item { font-family: 'Courier Prime', monospace; margin-bottom: 10px; font-size: 0.9rem; }
+.highlight { color: var(--serum); font-weight: bold; }
+
+.docid { font-family: 'Courier Prime', monospace; font-size: 0.9rem; color: var(--text-dim); margin-top: 8px; }
+.docid span { color: var(--serum); }
+
+.hero-img { width: 100%; height: auto; display: block; margin: 24px 0; border: 1px solid var(--border); filter: grayscale(0.15) contrast(1.05); }
+
+.plate { margin: 30px 0; }
+.plate img { width: 100%; height: auto; border: 1px solid var(--border); }
+.plate cap { display: block; font-family: 'Courier Prime', monospace; font-size: 0.75rem; color: var(--text-dim); margin-top: 6px; letter-spacing: 2px; text-transform: uppercase; }
+
+ol.clean { list-style: none; padding: 0; }
+ol.clean li { padding: 6px 0 6px 24px; position: relative; }
+ol.clean li::before { content: "—"; position: absolute; left: 0; color: var(--serum); }
+
+a { color: var(--serum); }
+
+.reveal { opacity: 0; transform: translateY(12px); transition: opacity .6s ease, transform .6s ease; }
+.reveal.in { opacity: 1; transform: none; }
+
+@media (max-width: 720px) {
+  .wrap { margin: 20px 12px; padding: 36px 24px; }
+  h1 { font-size: 2.4rem; }
+  h2 { font-size: 1.35rem; }
+  body { font-size: 17px; }
+  .stamp { font-size: 1.1rem; padding: 8px 18px; top: 20px; right: 20px; }
+  table { display: block; overflow-x: auto; }
+}
+'''
+
+open('scratchpad/style.css','w',encoding='utf-8').write(css)
+print('css written')
+PYEOF
+echo done
+</style>
+<script>document.documentElement.classList.add('js');</script>
+</head>
+<body>
+
+<div class="progress" id="progress"></div>
+<div class="vignette"></div>
+<div class="scanlines"></div>
+<div class="grain"></div>
+<div class="fog"></div>
+<div class="wrap">
+  <div class="stamp">CLASSIFIED // ECHO SERIES</div>
+  <img class="hero-img" src="assets/cover.jpg" alt="The Echo cover plate" loading="lazy">
+
+  <header class="cover">
+    <div class="agency-header">Oganesson Studios — Narrative Treatment</div>
+    <div class="docid">Document ID: <span>ECHO_FULL_STORYLINE</span> &nbsp;//&nbsp; Version: Review Copy &nbsp;//&nbsp; Classification: Confidential</div>
+  <div class="story-hero">
+    <div class="kicker">The Echo</div>
+    <h1>The Complete Story<span class="sub">From the First Entity to the Final Sacrifice</span></h1>
+    <p class="lede">A single, continuous telling of The Echo, from the forced awakening of Keeper-118 to the closing of the rift. Every locked line appears exactly as written. No part is skipped. No scene is summarized away.</p>
+  </div>
+
+  <nav class="nav">
+    <a href="../README.md">README</a>
+    <span class="sep">|</span>
+    <a href="storyline/index.html">Storyline Hub</a>
+    <span class="sep">|</span>
+    <a href="gdd.html">GDD</a>
+    <span class="sep">|</span>
+    <a class="active" href="story.html">Complete Story</a>
+  </nav>
+
+  <h2>About The Echo</h2>
+  <p>The Agency found the Void, a dimension of pure potential energy, and built cages for the things that came through. Each cage needed an architect and five children. Keeper-118 built the 118th cage on Site-47, then had his memory erased. When that cage fails, the Agency puts his memory back by force and sends him to fix what he made. Across six parts he survives a shifting island, crosses a dead sea, meets a second keeper in submerged caves, and finally closes the rift — at the cost of one life. The story is not about saving the world. It is about two men learning what they built, and one of them choosing to die so the other can live.</p>
+
+  <h2>The World of The Echo</h2>
+  <p>The world of The Echo spans four locations. Site-00 is the birthplace of the First Entity. Site-47 holds the Lighthouse and its failing gyro sphere. The Death Sea lies between. Site-91 is the submerged laboratory in the caves. The Void is the dimension of pure potential energy behind every entity.</p>
+
+  <h2>Contents</h2>
+  <div class="toc">
+    <a href="#part-1"><span class="t">PART I</span> — The First Entity</a><a href="#part-2"><span class="t">PART II</span> — The Lighthouse Incident</a><a href="#part-3"><span class="t">PART III</span> — The Sea of Death</a><a href="#part-4"><span class="t">PART IV</span> — The Caves of Doom</a><a href="#part-5"><span class="t">PART V</span> — The Man Left Behind</a><a href="#part-6"><span class="t">PART VI</span> — The Final Sacrifice</a>
+  </div>
+
+  <hr class="rule">
+
+  <section id="part-1">
+<div class="stamp">PART I // CLASSIFIED</div>
+
+  <div class="agency-header">Oganesson Studios — Storyline</div>
+    <h1>Part I<span class="sub">The First Entity</span></h1>
+  </header>
+
+  
+
+  <p class="lede">Keeper-118 wakes strapped to a chair he does not remember. The cage he built is failing. The serum puts his memory back by force, and the memory becomes the game.</p>
+  <div class="plate"><img src="assets/void.jpg" alt="The Void plate" loading="lazy"><cap>Plate I // The First Entity // Site-00</cap></div>
+
+  <h2>Beat List</h2>
+  <ol class="clean">
+    <li>Act I — The Forced Awakening: darkness, chair, operative, serum, boat, sinking.</li>
+    <li>Act II — The Site-00 Memory: orientation, corridors, blackouts, the birth of the First Entity.</li>
+    <li>Act III — Escape from Site-00: the hunt, the lure, the secondary prison, the burned contract.</li>
+    <li>Act IV — The Shore: memory collapses, Site-47, Lighthouse flickering.</li>
+  </ol>
+
+  <h2>Act I — The Forced Awakening</h2>
+  <p>The screen is absolute darkness. There is nothing to see and almost nothing to hear. Ragged, terrified breathing. The cold metallic clink of surgical tools set down on steel. A low hum of fluorescent light that never quite stops. The player has no body yet, only ears, and the ears tell him he is lying on something hard and cold.</p>
+  <p>The darkness lasts longer than a player expects. There is no prompt. There is no text. There is only the breathing, and it is not calm. It catches and stutters, and between the stutters there is the sound of a man trying not to panic and failing. The breathing belongs to Keeper-118, and the player is inside his head before he knows he is inside anything.</p>
+  <p>Keeper-118 wakes strapped to a cold steel chair in a sterile, high-security Agency laboratory. His head pounds. Tubes run into his veins, one in each arm, taped down with surgical precision. The air smells of disinfectant and ozone, and underneath both of those there is a smell he cannot place, something like hot metal and old water. His vision comes back in pieces: a ceiling, a light, a face.</p>
+  <p>The ceiling is white and featureless. The light is fluorescent and flickers at a frequency that makes his headache worse. The face is above him, upside down from his angle, and it belongs to a man in a black suit who is not looking at his face. He is looking at a clipboard.</p>
+  <p>An Agency operative in a crisp black suit stands over him, face half-lit by harsh fluorescent light. The man does not move closer. He watches, patient, as if he has watched this scene many times before and expects to watch it again. His suit is pressed. His shoes are polished. He looks like a man who has never been cold in his life. Keeper-118 tries to lift his hands and cannot. The straps hold his wrists and chest and ankles. The leather is tight and smells of oil.</p>
+  <p>He asks:</p>
+  <div class="locked">
+    <div class="locked-bar"><span class="speaker">Keeper-118</span></div>
+    <div class="locked-quote"><span class="line">"What-what is all this... Why am I here? Who are you people?"</span></div>
+  </div>
+  <p>The operative answers without raising his voice. He does not look up from the clipboard when he speaks. He explains that the Cage on Site-47 is failing. The Lighthouse, the massive containment structure Keeper-118 himself designed years earlier, is dying. The gyro sphere frequencies have shifted. The cosmic anomaly they call the Void, or simply "IT", is waking up. The words mean nothing to Keeper-118. He is confused and half unconscious, his thoughts thick and slow, and he says:</p>
+  <div class="locked">
+    <div class="locked-bar"><span class="speaker">Keeper-118</span></div>
+    <div class="locked-quote"><span class="line">"I-I I don't understand anything.. What are you saying.. I don't remember anything like that.."</span></div>
+  </div>
+  <p>The operative does not repeat himself. Instead he tells the history that Keeper-118 cannot remember. Years ago, to protect the project's secrecy, the Agency injected Keeper-118 with a memory-suppressing serum that buried everything he knew. The design of the Lighthouse, the geometry of the Void, the children, the ritual, all of it locked away behind a chemical wall. Now the wall is in the way, and the Agency needs what is behind it.</p>
+  <p>The operative speaks in the tone of a man reading a file. He does not enjoy this. He does not dislike it. He is doing a job, and the job is to put the memory back, and the memory is in the way of the job. Keeper-118 listens and understands none of it, and the understanding does not come, and the not-understanding is its own kind of pain.</p>
+  <p>They inject a second, experimental serum. It is not gentle. It tears the chemical wall down by force, and the memories behind it do not return in order. They come in fragments, sharp and bright, and Keeper-118 screams once before the operative steadies him. The operative's hand on his shoulder is firm and impersonal, the hand of a man holding a patient still. The serum burns in his veins. It feels like being filled with hot water. His vision whites out, and in the white there are shapes, and the shapes are rooms he has never seen and has always known.</p>
+  <p>The operative says:</p>
+  <div class="locked">
+    <div class="locked-bar"><span class="speaker">The Agency Operative</span></div>
+    <div class="locked-quote"><span class="line">"This Serum will help you remember what you did.. what you made.. Now go stop it.. before it ends us all"</span></div>
+  </div>
+  <p>They unstrap him. He cannot stand at first. His legs are numb and his head is full of static. Two orderlies lift him and walk him down a corridor that smells of salt and diesel, through a door, and out onto a pier. The night air hits him like a second injection. It is cold and wet and tastes of seaweed. The pier is concrete and slick. The water below is black and moves in slow, heavy swells.</p>
+  <p>A boat waits in the dark, small and low in the water. It is not a fast boat. It is a work boat, the kind used to move men and equipment between shore and site, and it rocks gently against the pilings. They put him in it. He sits in the bow with a blanket around his shoulders and his hands in his lap. The engine starts. The pier shrinks behind him. The sea is black and flat and very cold, and Keeper-118 tries to remember how he got here. He cannot. The serum is still working, and the memories it drags up are not the ones he wants.</p>
+  <p>He watches the shore go away. The Agency building is a dark shape against a darker sky. There are lights in some windows. Someone is working late. Someone is always working late. The boat turns and the building is gone, and there is only the sea and the sky and the sound of the engine and the cold.</p>
+  <p>In the middle of the freezing ocean the boat is struck by an unseen force and shatters. There is no warning. The hull splits, the engine dies with a wet cough, and the water comes in fast. The boat does not sink so much as come apart, the way a thing comes apart when it has been holding together for too long. Planks and rope and metal scatter on the water. Keeper-118 is thrown over the side.</p>
+  <p>The cold hits him like a wall. His clothes fill and drag him down. The water is dark above him and darker below him, and the difference is not much. He cannot tell which way is up. His lungs burn. His vision narrows to a point of light above him that gets smaller and smaller, and the light is the moon, or the stars, or the last thing he will ever see.</p>
+  <p>As Keeper-118 sinks into the black water, lungs burning, his brain enters Survival Mode. The serum surges. The chemical wall does not just crack; it collapses, and his mind is violently dragged into the past. The light above him becomes a light in a corridor. The cold becomes the cold of a laboratory. The drowning becomes something older. The past does not arrive gently. It arrives the way water arrives in a sinking boat, all at once, and there is no stopping it.</p>
+
+  <h2>Act II — The Site-00 Memory (Core Gameplay)</h2>
+  <p>The player looks around and is not able to understand where he is. The corridor is concrete and fluorescent and wrong. There are no waves here, no salt, no boat. There is only the hum of lights and the smell of old dust. The floor is dry. The air is still. The player's hands are empty and his breathing is wrong, too fast, too shallow, as if the body remembers drowning and has not been told to stop.</p>
+  <p>Then he realises and says:</p>
+  <div class="locked">
+    <div class="locked-bar"><span class="speaker">Keeper-118</span></div>
+    <div class="locked-quote"><span class="line">"This-this is the lab.. the place they told IT was made.. I-I I can remember some small fragments.."</span></div>
+  </div>
+  <p>The player is now inside Keeper-118's recalled memories of Site-00, the birthplace of the First Entity. The facility is a labyrinth of cold corridors, flickering lights, abandoned labs, and sealed containment chambers. The walls are stained. Some doors are welded shut. Others are open but lead nowhere. The lights stutter in patterns that look almost deliberate, as if the building is breathing.</p>
+  <p>The first corridor is long and straight and ends in a door that is locked. There is no sign on the door. There is a panel beside it with a keypad, and the keypad is dead. The player walks the corridor and finds nothing, and walks it again, and finds a mark on the wall, a scratch, low, at hand height, that looks like it was made by a fingernail. The scratch means someone was here before him, and was afraid, and left a mark because marks are the only thing that survive.</p>
+  <p>Using his deep architectural knowledge, Keeper-118 must find hidden shortcuts, override security doors, and piece together the horrifying truth of what happened here. The knowledge comes back in flashes. A wall that looks solid is not; there is a gap behind it, just wide enough to crawl through, and he knows it because he designed the gap. A door that refuses to open yields to a sequence of switches hidden behind a panel that only looks like a wall. The building is his, and even in memory he can read it the way a surgeon reads a body.</p>
+  <p>He finds a maintenance hatch behind a row of lockers. The hatch is small and dark and smells of dust. He goes through it on his hands and knees, and on the other side there is a corridor he does not remember building but knows he did, because the concrete is the right colour and the pipes run where he would have put them. The corridor connects two parts of the facility that should not be connected, and that connection is the first shortcut, and the shortcut is the first proof that he was here and that he built this place for a reason he cannot yet remember.</p>
+  <p>But the memories are unstable. Because his real body is still drowning in the present, the player experiences frequent Neural Blackouts. The screen floods with crushing water pressure, bubbles, and pure darkness. Controls become unresponsive. The player must reorient after each blackout, and the reorientation is never clean. When the screen clears, the corridor may have changed. A door that was open is now closed. A wall that was solid now has a crack in it. The memory is editing itself as he moves through it, and the editing is not random. It is the memory trying to show him something and failing, the way a dream tries to show you something and fails.</p>
+  <p>The blackouts come without warning. The screen does not fade. It cuts, from dry air to deep water, and the sound changes from the hum of lights to the roar of pressure, and the player's hands stop working, and there is nothing to do but wait. Five seconds. Ten. Fifteen. Then the water drains away, and the corridor is there again, and something in it is different.</p>
+  <p>During these fractured moments the player witnesses the Agency's original sin. The fragments come in pieces: a laboratory, a rift torn open in the floor, five children led in by the hand. The hum of the Void. The architect at the console, his own hands on the keys. The rift opens and something comes through, and it is not a thing that can be described in one sentence. It is a presence that bends the room around it. The First Entity, the purest, most intelligent, and most brutally adaptive manifestation ever created, is born in front of him, and he cannot look away.</p>
+  <p>The children are small. They are led in by the hand by a woman in a white coat who does not look at their faces. They stand in a line. The rift opens. The light from it is not light. It is a colour that does not have a name, and it touches the children, and the children do not move, and then the Entity is there, and the room is wrong, and the woman in the white coat is gone, and the children are gone, and only the Entity and the architect remain.</p>
+  <p>The memory does not let him stay. The blackout comes again, harder this time, and when it clears he is in a different part of the facility, and the Entity is loose.</p>
+
+  <h2>Act III — Escape from Site-00</h2>
+  <p>The memory reaches its terrifying climax. The First Entity has breached containment and is systematically hunting everyone in the facility with hyper-intelligent brutality. It does not rush. It stalks. It cuts off escape routes. It learns the routes the player uses and closes them. The facility that was a labyrinth becomes a trap, and the player must move faster than the Entity thinks.</p>
+  <p>The Entity is not visible at first. The player knows it is there because the building changes. A door that was open is now sealed. A corridor that was clear now has something in it, not a body, not a shape, just a wrongness, a sense that the air in that corridor is being breathed by something that is not him. The lights in the corridor go out, one by one, from the far end toward him.</p>
+  <p>Keeper-118 realises he was not just hired to build a cage. He was chosen because he alone understood the geometry of the Void. The Entity is smarter than him in almost every way, but it does not understand architecture. It does not know why a corridor turns where it turns, or what a load-bearing wall is for, or which door is a decoy. He uses that forbidden knowledge to outsmart the creature and lure it into a secondary containment prison, a chamber he designed as a backup, deeper in the facility, with geometry the Entity cannot navigate.</p>
+  <p>The lure is not a fight. It is a walk. Keeper-118 moves through the facility in a pattern that looks like retreat but is actually a funnel, and the Entity follows, because it always follows, because it has never met a prey that could read the building better than it could. He passes a door and leaves it open. He passes a corridor and leaves a light on. He makes himself visible in the places where visibility leads toward the prison, and invisible everywhere else. The Entity follows the signs he leaves, because the signs are in the geometry, and the geometry is the only language the Entity cannot read.</p>
+  <p>When the secondary prison door seals, the Entity is inside, and the facility goes quiet. The quiet is worse than the hunt. In the quiet, 118 can hear his own heartbeat, and the heartbeat is too fast, and it does not slow down.</p>
+  <p>The memory ends with the Agency burning the original contract. Keeper-118 watches his own signature curl and blacken in a metal tray. The men in black suits do not explain. They do not look at him. They are already moving on to the next thing, the next site, the next cage. They ship him to the isolated island of Site-47, where he will design the Lighthouse and its gyro sphere, the cage that will hold the Entity for years. To keep the project secret, the Agency wipes out every single inhabitant on the island. The memory shows him this too, in fragments he cannot stop. A village. A school. A boat with people on it, going out to sea, and not coming back. He tries to close his eyes and the memory will not let him.</p>
+  <p>Then the memory begins to collapse.</p>
+
+  <h2>Act IV — The Shore</h2>
+  <p>The memory collapses. Keeper-118 washes ashore on Site-47, coughing up seawater, memories fully restored. The sand is cold and gritty. The sky is grey. The Lighthouse beam above him flickers weakly, a slow pulse of dying light that does not reach the horizon. The gyro sphere hum has stopped. The Entity he once trapped is free again.</p>
+  <p>He lies on the sand for a long moment. The water retreats from his feet and comes back and retreats again, and each time it retreats it takes a little more of the sand with it. He rolls over. He gets to his knees. He gets to his feet. His legs hold. His hands shake. He is alive, and the being alive is a surprise, and the surprise is not pleasant.</p>
+  <p>He stands up. He is no longer the confused captive he was at the beginning. He knows exactly what he built, and exactly how to end it. The sea behind him is calm, as if nothing happened. The island ahead of him is dark and still. He starts walking toward the light.</p>
+  <p><strong>Game End (Part I).</strong></p>
+</section><section id="part-2">
+<div class="stamp">PART II // CLASSIFIED</div>
+
+  <header class="cover">
+    <div class="agency-header">Oganesson Studios — Storyline</div>
+    <h1>Part II<span class="sub">The Lighthouse Incident</span></h1>
+  </header>
+
+  
+
+  <p class="lede">The island he remembers is gone. The geography moves. The dead children whisper. He reaches the Lighthouse, repairs the gyro sphere, takes a satellite phone, and leaves by boat.</p>
+  <div class="plate"><img src="assets/lighthouse.jpg" alt="The Lighthouse plate" loading="lazy"><cap>Plate II // The Lighthouse // Site-47</cap></div>
+
+  <h2>Beat List</h2>
+  <ol class="clean">
+    <li>Act I — The Cursed Island: the first line, shifting geography, useless map, dying beam.</li>
+    <li>Act II — Whispers of the Dead: 3 to 5 encounters with the murdered children's illusions.</li>
+    <li>Act III — The Gyrosphere: repair under hunt, satellite phone, dead bodies in the sea, escape by boat.</li>
+  </ol>
+
+  <h2>Act I — The Cursed Island</h2>
+  <p>Keeper-118 stands on the shore and takes stock. His clothes are still damp. His hands shake. The wind off the sea is sharp and smells of rotting kelp and something else, something sweet and wrong, like fruit left too long in the sun. Behind him the water is flat and grey and does not move the way water should. Ahead of him the island rises in dark trees and low stone, and the trees are too close together, and the stone is too dark, and nothing about the shape of the land matches the shape he carries in his memory.</p>
+  <p>He says, to no one:</p>
+  <div class="locked">
+    <div class="locked-bar"><span class="speaker">Keeper-118</span></div>
+    <div class="locked-quote"><span class="line">"I'm still alive… good. Let's keep it that way."</span></div>
+  </div>
+  <p>The words are not brave. They are a check, the way a man checks that his hands still work. He is alive, and he means to stay that way, and the island ahead of him does not agree. He says them again, quietly, and the second time they sound like a question.</p>
+  <p>Keeper-118 begins his desperate trek across Site-47. The island is no longer the place he remembers. He built the Lighthouse here. He walked these paths. He knew the slope of the ground and the gap in the hedge and the place where the cliff met the sea. None of it is where it should be. The Entity has begun actively manipulating the geography. Entire sections of forest shift overnight. Cliffs move. Paths that existed moments ago vanish without trace, and new ones appear where there was nothing, leading nowhere useful.</p>
+  <p>He takes the first step and the sand gives under his foot in a way that sand should not, soft and then hard, as if the ground is deciding what it wants to be. He walks up from the beach into the trees, and the trees close behind him, and the beach is gone, and he cannot hear the sea anymore. The air is still and warm and smells of earth and rot.</p>
+  <p>His map becomes useless within hours. He draws it himself in a notebook, careful and precise, the way he once drew blueprints, and by the time he finishes a page the terrain has moved and the page is a lie. He keeps drawing anyway, because the alternative is to stop, and stopping is dying. The notebook fills with contradictions. A path drawn at noon is a wall by evening. A clearing marked with an X is a thicket when he returns. He stops trusting the pages and starts trusting only the beam, which is always there, always ahead, always weaker than it was.</p>
+  <p>The only constant is the dying lighthouse beam flickering in the distance, growing weaker every minute. He walks toward it. It does not get closer at the speed it should. Some days it seems to recede as he approaches, as if the island is stretching itself to keep the light away from him. Other days it jumps forward, suddenly closer, and the jump is worse than the receding, because the jump means the island is playing with him.</p>
+  <p>The trees are wrong. They are too close together, and their bark is dark and wet, and the light that comes through them is green and thin. The trunks are not straight. They lean, all of them, in the same direction, as if they are walking too, slowly, in the direction the Entity wants them to go. Sometimes the forest is silent. Sometimes it hums, a low vibration in the ground that he can feel through his boots. The Entity is not visible yet. It does not need to be. The island itself is its hand.</p>
+  <p>He finds a stream and drinks from it, and the water is cold and tastes of iron. He finds a clearing and sits in it, and the clearing is too round, too perfect, and he leaves it quickly because perfect things on this island are not natural. He finds a stone wall, old, older than the Agency, and the wall has marks on it that are not writing and not pictures but something in between, and he does not touch them.</p>
+
+  <h2>Act II — Whispers of the Dead</h2>
+  <p>As he pushes forward, illusions of the island's murdered children appear. They are small shadowy figures, not quite solid, not quite light. They do not block his path. They follow him through the trees at a distance, just far enough that he cannot see their faces clearly, and they whisper broken accusations:</p>
+  <div class="locked">
+    <div class="locked-bar"><span class="speaker">The murdered children (whispers)</span></div>
+    <div class="locked-quote"><span class="line">"Why did you choose this island… Why did you kill us…"</span></div>
+  </div>
+  <p>The words are not loud. They sit at the edge of hearing, and he has to strain to catch them, and once he catches them he cannot unhear them. The strain is physical. He tilts his head. He holds his breath. The words come through the trees like smoke, and they are always the same words, and they are always asked in the same voice, and the voice is the voice of a child who has been waiting a long time to ask.</p>
+  <p>There are only 3 to 5 such encounters across the whole part. Each one is brief. The children appear, whisper, and then, the closer he gets to the Lighthouse, the faster they vanish, leaving only the echo of their voices hanging in the cold air. The echo lasts longer than the children. Sometimes it lasts until the next encounter, a low hum of accusation that he cannot locate and cannot silence.</p>
+  <p>The first encounter happens on the second day. He is crossing a clearing when the light changes, dimming without a cloud, and the children are there, at the far edge of the clearing, small and dark. He stops. They whisper. He does not answer. They vanish. The light comes back. The clearing is empty. His hands are shaking and he does not know when they started.</p>
+  <p>The second encounter happens at night, in the trees. The children are closer this time. He can see that they are wearing the clothes of the island's original inhabitants, the people the Agency wiped out. They are not ghosts. They are memories of people who should not have died, and the memories are angry. They whisper and he walks through them, and the walking through them is like walking through cold water, and his skin prickles and his teeth hurt.</p>
+  <p>The third encounter happens near the Lighthouse. The children are almost at his side now, and they whisper, and he can see their faces, or almost see them, and the faces are not faces. They are suggestions of faces, the idea of a child's face, and the idea is worse than a face would be. He stops walking. He says nothing. They vanish. The echo stays.</p>
+  <p>He does not answer them. There is no answer that would be true. He did choose the island. He did not kill them, but he built the cage that needed them, and the Agency killed them for it, and the distinction is not one the children would accept. He walks faster. The whispers do not follow him into the clearings. They stay in the trees, and in the trees they wait.</p>
+  <p>Between encounters the island shifts again. A path he took an hour ago is gone. A cliff he avoided is now behind him. The notebook fills with contradictions. He stops trusting his own memory of the ground and starts trusting only the beam, which is always there, always ahead, always weaker than it was. He sleeps in the open, in the crook of a tree root, with his back against the bark and his knife in his hand, and he does not sleep well.</p>
+
+  <h2>Act III — The Gyrosphere</h2>
+  <p>Keeper-118 finally reaches the lighthouse. It is taller than he remembers, or maybe he is smaller. The door is heavy and rusted, and the hinges scream when he pushes it, and the sound is the first loud sound he has heard in days, and it feels like a violation. Inside, the air is damp and smells of old oil and ozone and something sweet underneath, the same sweet wrong smell from the shore.</p>
+  <p>The lighthouse is a cylinder of stone and iron, and the stairs spiral up the inside wall, and the walls are close, and the light from the door does not reach far. He stands in the entrance and listens. The building is quiet. The quiet is not empty. It is the quiet of a place that is holding its breath.</p>
+  <p>The gyro sphere is in the basement, a massive sphere of interlocking rings that once hummed with a frequency that held the Entity in place. It is not humming now. The rings are still, and the sphere is dark, and the frequency has drifted off the resonance that contained the Void. The basement is below the ground floor, down a narrow stair, and the stair is wet, and the water on the steps is not rainwater. It is seawater, and it should not be here.</p>
+  <p>He must repair the failing gyro sphere while the Entity hunts him. The repair is not a single action. It is a sequence of adjustments, each one taking time, each one requiring him to be at a specific point in the basement while the machine powers up around him. He turns the first ring by hand, and the metal is cold and heavy, and the ring moves with a grinding sound that fills the basement. The sound is loud. He stops. He listens. Nothing. He turns the ring again.</p>
+  <p>One intense, terrifying chase sequence unfolds through the narrow corridors and spiraling stairs of the lighthouse. The Entity is inside the building. It knows he is here. It moves through the walls the way water moves through cracks, and the first sign of it is not a sound but a pressure, a change in the air, a sense that the room has become smaller than it was. The lights flicker. The temperature drops. The sweet smell gets stronger.</p>
+  <p>He works in bursts. Adjust a ring. Move. Adjust another. Move. The Entity is always one corridor behind, or one floor above, or one turn ahead, and he never knows which until he hears it. The sound it makes is not a footstep. It is a pressure, a change in the air, a sense that the room has become smaller than it was. When the sound comes close, he runs, and the running is loud, and the loudness is a risk, but the alternative is to stay, and staying is worse.</p>
+  <p>He climbs the stairs to the top and the Entity follows, and the chase is vertical, floor by floor, and the stairs are narrow and the railing is rusted and the drop is real. He reaches the top and the Entity is below him, and the door to the top room is locked, and he has to find the key, and the key is in his pocket, and he fumbles it, and the Entity is on the stairs, and he gets the door open and slams it behind him.</p>
+  <p>As he reaches the top of the lighthouse, he finds a satellite phone there, and decides to take it with him. The phone is old and heavy, and its battery is low, but it is the first thing in this part that is not broken. It is on a shelf in the top room, next to a window that looks out over the sea. He picks it up and puts it in his coat. The weight of it is reassuring. It is a thing that works.</p>
+  <p>Then, as he looks out of the lighthouse from the top, he sees many dead bodies in the sea, but when he reaches them they vanish. They are there and then they are not, floating and then gone, and the water where they were is flat and empty. He does not know if they were ever real. He does not know if anything on this island is real except the cold. He stands at the window and watches the sea where the bodies were, and the sea is empty, and the emptiness is not a comfort.</p>
+  <p>He manages a partial repair. The gyro sphere hums again, weakly, a fraction of what it was. It will not hold the Entity for long, but it will hold it for now. The hum is a low sound, felt more than heard, and it vibrates in the floor and in his chest. He feels it and it is the sound of something working, and the sound of something working is the sound of hope, and hope is a dangerous thing here.</p>
+  <p>He escapes by boat just as the Entity fully breaks free again, setting the stage for the long journey across the sea. The boat is smaller than the first one, a dinghy really, and the engine is old, and the sea is rough, and the island shrinks behind him, and the beam flickers, and then the beam is gone, and he is alone on the water.</p>
+<p>The repair itself is a puzzle of frequencies. The gyro sphere has four rings, and each ring must be set to a specific frequency, and the frequencies are not given. They have to be found, by listening, by feeling the vibration in the floor, by watching the sphere's surface for the moment when the metal stops resisting and starts humming. The finding is slow, and the slowness is the danger, because the Entity is in the building, and the building is small, and the Entity does not need to find him. It just needs to wait.</p>
+<p>The notebook he carried from the island is still in his coat, and he uses it now, not for the map but for the frequencies. He writes down what he hears and what he feels, and the writing is the only thing that keeps the information from slipping away, because the Entity's presence makes memory unreliable, and the unreliability is the same unreliability he felt on the island, and the sameness is a comfort, because at least the thing he is fighting is the same thing he fought before.</p>
+
+  <p><strong>Game End (Part II).</strong></p>
+</section><section id="part-3">
+<div class="stamp">PART III // CLASSIFIED</div>
+
+  <header class="cover">
+    <div class="agency-header">Oganesson Studios — Storyline</div>
+    <h1>Part III<span class="sub">The Sea of Death</span></h1>
+  </header>
+
+  
+
+  <p class="lede">One week to him. Months in reality. The sea is a prison of isolation, and the phone at the end of it carries another keeper's voice and the Entity's trap.</p>
+
+  <h2>Beat List</h2>
+  <ol class="clean">
+    <li>Act I — The Long Journey: the boat, the week, the months, survival meters.</li>
+    <li>Act II — Dual Haunting: entity hallucinations, ghosts of the islanders, blackouts at sea.</li>
+    <li>Act III — Redemption at Sea: fighting illusions, earning trust, reaching Site-00.</li>
+    <li>Act IV — The Contact: broken satellite call with Keeper-103; the Entity fakes family voices.</li>
+  </ol>
+
+  <h2>Act I — The Long Journey</h2>
+  <p>Keeper-118 is alone in a small boat, trying to reach Site-00. The boat is the one he took from the island, and it is not large. It has a small cabin, a single bunk, a stove that works when it wants to, and a compass that does not agree with the sky. The compass needle swings slowly, as if it is thinking, and the thinking never resolves into a direction he can trust. He has food for a few days, water for less, and no radio except the satellite phone he found in the lighthouse, whose battery he guards like a second heartbeat.</p>
+  <p>The boat is twelve feet long and smells of diesel and old fish. The engine is an outboard that coughs and smokes and has to be started twice every time. The hull is fibreglass and patched in two places with something that might be tar. It is not a vessel built for the open sea. It is a vessel built for getting from one side of a bay to the other, and he is asking it to cross an ocean.</p>
+  <p>What feels like one week to him is actually months in real time due to the visions. The sea becomes a prison of isolation. There is no horizon that stays the same. The water is grey or black or, once, for an hour, the colour of old milk, and he does not know which colour is real. The sky moves too fast or not at all. He sleeps in bursts of an hour or two and wakes not knowing if he has been asleep for minutes or days, and the not-knowing is the worst part, because time is the one thing a man needs to stay sane, and the sea takes it from him.</p>
+  <p>He tries to count the days. He marks the gunwale with a knife, one notch per sunrise, but the sunrises are not reliable. Some days there are two. Some days there are none. The notches do not match the days, and after a while he stops counting, because counting a lie is worse than not counting at all.</p>
+  <p>The player must manage basic survival. Finding moments to eat, sleep, and navigate is the whole of the act. The survival meters are always falling. Hunger makes his hands slow. Thirst makes his vision narrow. Fatigue makes the blackouts come closer together. He eats canned food cold, straight from the tin, and the food tastes of tin and salt and nothing else. He collects rainwater in a dented pot and drinks it warm and flat. He sleeps in the cabin with the door locked and one eye open, and even then the Entity is there, in the water, in the dark outside the porthole.</p>
+  <p>The psychological pressure never lets up. There is no music. There is only the engine, the water, and his own breathing. He talks to himself sometimes, short sentences, to prove the air is still moving. He does not talk much. There is nothing to say that the sea has not already said. He says the date, or what he thinks is the date, and the date sounds like a lie, and he stops saying it.</p>
+  <p>He navigates by the sun when there is a sun, and by the stars when there are stars, and by nothing when there is nothing. Site-00 is somewhere ahead. He does not know how far. The sea is not flat. It has swells that lift the boat and drop it, and the dropping is worse than the lifting, because the dropping feels like falling, and falling is what he did in the water, and the body remembers.</p>
+
+  <h2>Act II — Dual Haunting</h2>
+  <p>The Entity creates vivid hallucinations of dead friends and safe boats. A boat appears on the horizon, close enough to see people on deck waving. They are his friends, the ones from Site-00, the ones who died. They wave and call his name. The boat looks real. The people look real. They are wearing the clothes he remembers, and they are smiling, and the smiling is the worst part, because the dead do not smile, and the thing wearing their faces does not know that.</p>
+  <p>He steers toward it, and the sea between him and it does not close, and slowly the boat becomes a shape, and the shape becomes water, and the water becomes nothing. The transition is gradual. First the people lose their faces. Then the boat loses its hull. Then there is only water, and the water was always water, and he is alone again.</p>
+  <p>Sometimes the hallucination is a safe harbour. A light on a shore. A dock. He can see the ropes. He can see the ground. It is close enough to touch, and it is not there. The Entity is not trying to kill him with these visions. It is trying to make him stop. A man who stops steering drifts. A man who drifts drowns. The Entity knows this, because the Entity has drowned men before, and it is patient.</p>
+  <p>Simultaneously, the ghosts of the murdered islanders appear. They show him brutal visions of the massacre and whisper accusations. They are not hallucinations of the Entity. They are something else, something that remembers what the Agency did. They come in the dark, when the boat is still, and they stand at the rail, and they do not speak. They show. The visions come in flashes: the village, the school, the boat going out, the people on it, the water closing over them. The visions are not his. They belong to the ghosts, and the ghosts are sharing them, and the sharing is not a gift. It is an accusation.</p>
+  <p>During blackouts triggered by these visions, the ghosts physically try to drag him into the freezing sea. The screen floods with water, and hands close on his arms, and the boat tilts, and he must fight, in the dark, for control of his own body. The hands are cold and strong and they do not let go easily. He fights them with his arms and his legs and his teeth, and the fighting is loud and desperate, and when the blackout ends he is on the deck with his face in a puddle and his hands raw from gripping the rail.</p>
+  <p>He fights. He does not always win cleanly. Sometimes he wakes on the deck with his face in a puddle and his hands raw from gripping the rail. Sometimes he wakes in the cabin with the door open and the sea inside, and the water is over the floorboards, and he has to bail it out with a bucket, and the bailing takes an hour, and the hour is the longest hour of his life. He bails the water out and keeps going, because the alternative is to lie down in it.</p>
+
+  <h2>Act III — Redemption at Sea</h2>
+  <p>Keeper-118 must fight the illusions while slowly earning the trust of the ghosts by confronting and acknowledging his own guilt in designing the Lighthouse. The ghosts do not want apologies. They want the truth. They want him to say, out loud, in the dark, in the cold, that he built the thing that needed their deaths, and that he knew, and that he did it anyway because the Agency asked and the money was good and the work was interesting.</p>
+  <p>He says it on the third night, or what he thinks is the third night. He is standing at the rail, and the sea is black, and the stars are out, and the ghosts are there, and he says it. He says he designed the Lighthouse. He says he knew the gyro sphere needed a frequency, and the frequency needed power, and the power needed a source, and the source was the Void, and the Void needed a rift, and the rift needed five children. He says he knew. He says he did it anyway. He says he is sorry, and the sorry is not enough, and he knows it is not enough, and he says it anyway.</p>
+  <p>It costs him something. The words come out rough and wrong, and he says them again until they are right. The ghosts do not forgive him. Forgiveness is not what they offer. They offer something smaller and more useful: they stop dragging. They stop showing him the massacre every time he closes his eyes. They let him sleep. The sleep is not peaceful, but it is sleep, and sleep is the thing he has been missing, and the missing of it has been making everything worse.</p>
+  <p>With their reluctant help he finally reaches Site-00, setting up the final chapters of the series. The coast appears slowly, a dark line that grows into cliffs and then into ruins. He does not feel relief. He feels the weight of what he is arriving to do, and the weight is heavier than the boat. The boat rocks gently against the shore, and he steps out of it, and his legs are weak, and the ground is solid, and the solid ground is a shock after so long on water.</p>
+
+  <h2>Act IV — The Contact</h2>
+  <p>But in the final days of his arrival, just before reaching Site-00, the satellite phone starts getting a signal, and it is Keeper-103 contacting for help. The phone is in his coat, and it buzzes against his chest, and the buzzing is the first contact with another human being in weeks, and he nearly drops it. Keeper-103 starts telling hurriedly how desperately he needs help to save others and himself, then Keeper-118 replies:</p>
+  <div class="locked">
+    <div class="locked-bar"><span class="speaker">Keeper-118</span></div>
+    <div class="locked-quote"><span class="line">"Listen, You are still alive… great. Let's keep it that way."</span></div>
+  </div>
+  <p>But the connection is not proper, so there are breaks and cut-offs in between. The voice comes through in pieces, and the pieces do not assemble. Static. A word. Static. Half a sentence. Static. The phone is warm against his ear and the warmth is the warmth of a machine working hard, and the machine is not working hard enough.</p>
+  <div class="locked">
+    <div class="locked-bar"><span class="speaker">Keeper-103</span></div>
+    <div class="locked-quote"><span class="line">"This-this entity... blind..... blood... children..."</span></div>
+  </div>
+  <div class="locked">
+    <div class="locked-bar"><span class="speaker">Keeper-118</span></div>
+    <div class="locked-quote"><span class="line">"I-I I can't hear you properly there are many distortions in between...."</span></div>
+  </div>
+  <div class="locked">
+    <div class="locked-bar"><span class="speaker">Keeper-103</span></div>
+    <div class="locked-quote"><span class="line">"Help... echolocation...."</span></div>
+  </div>
+  <div class="locked">
+    <div class="locked-bar"><span class="speaker">Keeper-118</span></div>
+    <div class="locked-quote"><span class="line">"Listen... they are all... not same... but each one... one weakness... save the children.... emergency exit..."</span></div>
+  </div>
+  <p>Keeper-118 realises that all entities are not the same; they work and behave differently. He tries to help Keeper-103 as much as he can, but due to a completely new entity and a broken signal, the connections cut off randomly many times, making the contact and the helping harder. He cannot do much, and Keeper-103 is mostly left alone to figure things out on his own.</p>
+  <p>He tries. He says what he can. He says the entities are not the same. He says each one has one weakness. He says save the children. He says emergency exit. He says these things in the gaps between static, and he does not know if 103 hears them, and the not-knowing is its own kind of torture. He is trying to save a man he has never met, through a phone that barely works, across a sea that is trying to kill him, and the trying is all he has.</p>
+  <p>But Keeper-118 sometimes also hears growling, shouting, crying of children, screaming, and a soft scared breathing of the people on the other side while they try to hide from the other Entity. The sounds come through the phone between the words, and they are not 103's sounds. They are the sounds of the people with him, the children and the teammates, and the sounds are the sounds of fear, and the fear is real, and 118 can do nothing about it.</p>
+  <p>The worst part: when the Entity realises that Keeper-103 is contacting Keeper-118, it uses sound waves to hallucinate both Keeper-103 and Keeper-118 that their family is on the other side of the phone. For Keeper-118 it imitates his mother, who died long back, and when she died Keeper-118 was busy on Site-00, so he still feels the guilt of not being there for her in her last moments. The voice on the phone is her voice. It says his name. It says the things she said on the last morning, and the things are small and ordinary, and the smallness and ordinariness are what make them unbearable.</p>
+  <p>For Keeper-103 he hears his dead wife and kids, who died in a major car accident which happened due to him; he is still a bit depressed because of it. 118 hears this through the phone, in fragments, in the silences between 103's words, and he understands what is happening, and he cannot stop it, because the phone is not a weapon and the Entity is not on the phone, it is on the other end, and the other end is a cave he has never seen.</p>
+  <p>The phone goes dead. The signal does not come back. Keeper-118 sits in the boat with the phone in his hand and listens to the silence after it, and the silence is worse than the static. The static was a connection. The silence is nothing. He puts the phone down and picks it up again and puts it down, and the putting down and picking up is the only thing his hands can do.</p>
+<p>The boat's engine is a constant companion, and the sound of it is the sound of the journey, and the journey is the sound of the engine, and the two are the same thing. When the engine stops, the silence is total, and the total silence is worse than the engine, because the silence is where the Entity lives. He keeps the engine running as much as he can, but the fuel is finite, and the finiteness is the thing that makes every hour a calculation, and the calculation is: how far, how fast, how much fuel, how much food, how much water, how much time.</p>
+<p>He talks to the ghosts at night. Not in words. In the way he moves, in the way he sleeps, in the way he faces the direction they came from. The ghosts are at the stern, and they watch him steer, and the watching is not hostile. It is the watching of people who are waiting for him to do the right thing, and the right thing is the confession, and the confession has not come yet, and the not-coming is the thing that keeps them at the stern.</p>
+
+  <p><strong>Game End (Part III).</strong></p>
+</section><section id="part-4">
+<div class="stamp">PART IV // CLASSIFIED</div>
+
+  <header class="cover">
+    <div class="agency-header">Oganesson Studios — Storyline</div>
+    <h1>Part IV<span class="sub">The Caves of Doom</span></h1>
+  </header>
+
+  
+
+  <p class="lede">The player now controls Keeper-103. A different architect, a different tragedy, a different monster — one that hunts by sound.</p>
+  <div class="plate"><img src="assets/beheemoth.jpg" alt="The Blind Behemoth plate" loading="lazy"><cap>Plate IV // The Blind Behemoth // Site-91</cap></div>
+
+  <h2>Beat List</h2>
+  <ol class="clean">
+    <li>Act I — Keeper-103: his history, the loss, the debt, the Agency's offer, Site-91.</li>
+    <li>Act II — The Blind Behemoth: echolocation stealth, children and teammates, contact with 118.</li>
+    <li>Act III — Collapse and Reunion: cave collapse, deaths, emergency exit, meeting 118.</li>
+  </ol>
+
+  <h2>Act I — Keeper-103</h2>
+  <p>The player now controls Keeper-103, a different architect with his own tragic backstory. The change is immediate. The hands on the screen are not 118's. They are larger, and the fingers are scarred, and the nails are bitten down to the quick. The walk is heavier. The breathing is different. Where 118 was lean and careful, 103 is broad and slow, a man who has carried things for a long time and has forgotten how to put them down.</p>
+  <p>The player experiences his full history. It comes in pieces, the way memories do, not in order. A kitchen. A wet road at night. A hospital corridor with fluorescent lights that buzz. A desk with papers on it. The pieces do not assemble cleanly, and the player has to hold them in mind and let them settle, and the settling takes time, and the time is uncomfortable.</p>
+  <p>Keeper-103 had a family. A wife and children. He owed money he could not repay, the kind that does not disappear, the kind that consumes the house and then the marriage. The debts were not gambling debts or drinking debts. They were the ordinary debts of a man who built things for a living and whose clients stopped paying, and the clients stopped paying because the economy collapsed, and the economy collapsed because that is what economies do, and none of it was his fault, and all of it was his responsibility, because he was the one who signed the contracts.</p>
+  <p>The wreck happened on a wet road, late at night, with him driving. His wife and children died. He survived with almost nothing wrong with him, a bandage on his arm and a bruise on his chest, which is the part that broke him. He walked out of the hospital with a bandage on his arm and nothing else. The nothing else is the thing he carries. The bandage came off in a week. The nothing else did not come off.</p>
+  <p>He does not talk about the crash. He does not talk about the family. He does not talk about the debt. He talks about the work, because the work is the only thing that does not hurt, and the work is the thing that killed the children, and the two facts sit in the same sentence and do not resolve.</p>
+  <p>After the wreck, the debt survived his family. It grew. Interest on grief. The Agency found him at the bottom of it, the way they find everyone, with a folder and a number. They offered money, a great deal of it, and a purpose that sounded like salvation: build cages for the things coming through the rifts, and the debt would disappear. He took the money. He stayed. He built. He told himself it was for them, for the family he had killed, that the work would mean their deaths had purchased something. It did not. It purchased more cages and more dead children.</p>
+  <p>He is trapped deep in the caves near Site-00 known as Site-91, a nearby island to Site-00 but completely submerged underwater, so the Agency built the lab underground, after another Agency experiment goes horribly wrong. Site-91 is a submerged facility carved into rock, half flooded, half dark. The lights work in patches, and the patches are not where they should be, and the dark between them is total. The water is black and cold and rises slowly, inch by inch, and no one knows when it will reach the ceiling. The water is not rising fast. It is rising the way a tide rises, and the slowness is its own kind of terror.</p>
+  <p>The corridors are low and narrow. The walls sweat. The air is thick and smells of wet concrete and old metal and something organic, something that might be mould or might be worse. Keeper-103 moves through them with the careful slowness of a man who knows that sound is death here, because the thing hunting them hears everything. He keeps his hands on the walls. The walls are wet and cold and the wetness is not water. It is condensation, and the condensation is constant, and the constant wetness makes his hands slip.</p>
+
+<p>The submerged lab is a maze of half-flooded corridors, and the flooding is not uniform. Some sections are ankle-deep. Some are chest-deep. Some are completely submerged, and the submerged sections have to be swum, and the swimming is done in the dark, with one hand on the wall and the other holding the child above water. The children cannot swim. The children have to be carried, and the carrying is slow, and the slowness is the thing that makes every section a gamble.</p>
+<p>103 remembers the children's names. He does not say them out loud, but he thinks them, and the thinking is a kind of prayer, and the prayer is the only thing he has. The children are Agency test subjects, and the testing was the thing that made them what they are, quiet and watchful and too old for their faces. They do not cry. They have stopped crying. The stopping is not recovery. It is the thing that happens when crying does not help and the body learns that crying is a waste of energy, and the energy is needed for other things.</p>
+
+  <h2>Act II — The Blind Behemoth</h2>
+  <p>A massive, blind entity hunts them using devastating echolocation waves that can cause hallucinations and make ears bleed. It is 15 feet tall and has no eyes. Its mouth is full of concentric teeth. Its body is covered in bioluminescent veins that pulse with each echolocation wave, so the player sees it coming before he hears it, a slow blue-green throb in the dark that means the wave is on its way.</p>
+  <p>The Behemoth is not fast. It does not need to be. It is patient and it is large and it fills the corridors it enters, and the corridors were not built for something that large, and the walls scrape against it when it moves, and the scraping is a sound the player learns to fear, because the scraping means it is close.</p>
+  <p>Keeper-103 is with 1 to 2 surviving children, Agency test subjects, and 1 to 2 remaining teammates. The children are small and frightened and do not understand what is happening. They are quiet, mostly, because they have learned that quiet is survival, and the learning of that lesson is itself a horror. The teammates are wounded and tired and not all of them will make it. One of them is limping. One of them is holding a wound closed with his hand. They do not talk about the wounds. There is nothing to say about them that would help.</p>
+  <p>The group can never stop moving for long. Stopping is the thing the Behemoth waits for. When the group stops, the Behemoth stops too, and the stopping is worse than the moving, because the stopping means it knows where they are and is deciding what to do about it.</p>
+  <p>The echolocation works on a cycle. Every 30 to 60 seconds the Behemoth sends a wave out, and the wave touches everything, and anything that moves or makes noise during the wave is marked. The player must remain still. Perfectly still. Not breathing too loud, not shifting weight, not letting a child cry. The stillness is not a pause. It is an action. It is the hardest action in the game.</p>
+  <p>If the wave catches movement, the Behemoth reacts instantly, and the result is a chase, and the chase usually ends in death or in a near miss that costs someone a leg or an arm or a life. The chase is not fast. The Behemoth is not fast. But the corridors are narrow and the player is slow and the children are slower, and the slowness is the killer.</p>
+  <p>The waves also cause hallucinations and bleeding ears. The player hears things that are not there. A child's voice from the wrong direction. A teammate's call from behind. The hallucinations are not random. They are specific. They are the voices of the people in the group, calling from places where those people are not, and the calling is a lure, and the lure works because the player wants to believe the voices are real.</p>
+  <p>The ears bleed slowly, a red line down the neck, and the bleeding is a sign that the waves are getting closer or more frequent, and the only cure is distance and silence. The bleeding does not hurt. That is the worst part. It does not hurt, so the player does not notice it until he sees it on his hand, and then he knows the waves are close, and the close is too close.</p>
+  <p>Keeper-103 finds a satellite phone which he uses to contact Keeper-118, and Keeper-118 tells him some basic traits about the entities, but due to bad connection and cut-offs they cannot help each other much. The call is short and broken. 118's voice comes through in fragments, and what he says is not enough, because the Behemoth is not the First Entity and does not behave like it. The two keepers are describing different monsters to each other across a broken line, and neither can make the other understand. The phone crackles and dies and comes back, and 103 holds it to his ear and listens to the static and hopes the static contains something useful.</p>
+  <p>Between contacts, the group moves through the caves. The children must be guided, carried, hushed. The teammates must be supported. The Behemoth is always somewhere in the dark, pulsing, listening, and the player learns to read the pulses the way a sailor reads the sea. A fast pulse means it is close. A slow pulse means it is searching. No pulse means it has stopped, and a stopped Behemoth is the most dangerous thing in the cave, because it is thinking, and a thinking Behemoth is a Behemoth that is planning.</p>
+  <p>The player learns to count the seconds between pulses. Thirty seconds is safe. Twenty is not. Fifteen is danger. Ten is death. The counting becomes automatic, and the automatic counting is the only thing that keeps the group alive, and the keeping alive is a full-time job that does not pause for sleep or food or grief.</p>
+
+<p>The first time the player sees the Behemoth, it is far away, at the end of a corridor, and it is not moving. It stands in the dark and its veins pulse, and the pulse is slow, and the slowness is the searching pulse, and the player knows this because the game has taught him. The Behemoth is 15 feet tall and it fills the corridor from floor to ceiling, and its head is bowed, and its mouth is slightly open, and the teeth are visible in the blue-green light of the veins, and the teeth are concentric, ring after ring, and they are not teeth for biting. They are teeth for holding.</p>
+<p>The player does not move. The group does not move. The children do not breathe. The teammates do not breathe. The Behemoth pulses, and the wave comes, and the wave touches everything, and nothing moves, and the Behemoth turns its head, slowly, and the turning is the worst thing, because the turning means it heard something, and the something is not them, and the not-them is a relief that lasts exactly as long as it takes for the Behemoth to turn back, and then the relief is gone.</p>
+<p>The satellite phone contact with 118 happens in a corridor that is half flooded, with 103 standing in water up to his knees and the phone held above his head. The signal comes and goes. 118's voice is a voice from another world, and the other world is the sea, and the sea is where 118 is, and the distance between them is not just miles. It is the distance between two men who have never met and are trying to save each other's lives through a phone that barely works.</p>
+
+  <h2>Act III — Collapse and Reunion</h2>
+  <p>One major chase sequence ends with the cave collapsing. It starts with a sound, not a pulse but a crack, deep in the rock, and the crack is different from the pulse, and the difference is the difference between the Entity and the cave itself, and the cave itself is giving way. Then the ceiling comes down in sections, and the Behemoth is behind them, and the children are screaming, and there is no time to think.</p>
+  <p>The group runs. The running is chaos. The corridor is dark and the dust is thick and the children are small and the teammates are wounded and the Behemoth is behind them and the ceiling is above them and all of these things are true at the same time. Some of them do not make it. Teammates die brutally, crushed or caught, and the player cannot stop to help, because stopping means dying with them. The not-stopping is the hardest thing the player does in this part, and the game does not make it easy. The dying teammates call out, and the calling out is real, and the player has to keep running.</p>
+  <p>Keeper-103 escapes through an emergency exit with the children, who then go the other way towards the mainland. The children do not stay with him. They go, and he watches them go, and it is the first time in this part that something has gone right, and it does not feel like relief. It feels like the last good thing. The children look back once, and their faces are small and frightened and alive, and then they are gone, and 103 is alone.</p>
+  <p>He stands at the exit and breathes. The air outside is cold and clean and smells of salt, and the salt is the smell of the sea, and the sea is between him and Site-00, and Site-00 is where he needs to go. He does not know how to get there. He does not know where he is. He knows only that he is out, and the out is not the end.</p>
+  <p>Keeper-103 emerges near Site-00, where he meets Keeper-118 for the first time. The two men see each other across a stretch of broken ground, and neither speaks. They are both architects. They are both guilty. They are both tired. They stand there for a moment, and the moment is enough to start the next part. The ground between them is rubble and grass and old concrete, and the distance is fifty feet, and neither of them closes it, because closing it would mean trusting, and trusting is the thing they have both forgotten how to do.</p>
+  <p><strong>Game End (Part IV).</strong></p>
+</section><section id="part-5">
+<div class="stamp">PART V // CLASSIFIED</div>
+
+  <header class="cover">
+    <div class="agency-header">Oganesson Studios — Storyline</div>
+    <h1>Part V<span class="sub">The Man Left Behind</span></h1>
+  </header>
+
+  
+
+  <p class="lede">On the way to Site-00 the two keepers sit down, wary of each other. One of them tells the truth. The other answers with his own. This is the part that earns the ending.</p>
+
+  <h2>Beat List</h2>
+  <ol class="clean">
+    <li>Act I — The Road to Site-00: wariness, the halt, the silence.</li>
+    <li>Act II — 103's Confession: family, crash, debt, the Agency's offer.</li>
+    <li>Act III — Playing the Past: memory gameplay, kitchen, car, phone, desk.</li>
+    <li>Act IV — Leaks from the Present: campfire, phone with no line, wife's voice.</li>
+    <li>Act V — 118's Pushback: mother's last moments, argument.</li>
+    <li>Act VI — Trust: silence, two facts, the title explained.</li>
+  </ol>
+
+  <h2>Act I — The Road to Site-00</h2>
+  <p>They have met, but they do not trust each other. Two architects, two cages, two dead worlds behind them. The children are safe on the mainland now, and that is the one good thing, and it sits between the two men like a small warm stone. They walk the last stretch toward Site-00 in silence, weapons loose, eyes on each other as much as on the dark. The ground is broken here, concrete slabs tilted up like broken teeth, and the wind carries the smell of salt and old smoke. Neither man speaks first, because speaking first is a kind of surrender, and neither is ready to surrender anything.</p>
+  <p>The silence is not empty. It is full of the things they are not saying. 118 is thinking about the Entity he trapped and freed and trapped again. 103 is thinking about the children he saved and the teammates he did not. They are both thinking about the phone call, and how each of them heard the other through the static, and how the Entity used their families against them, and the thinking is loud enough that the silence between them has a sound.</p>
+  <p>When the ground levels out and the wind drops, 118 calls a halt. He does it with a gesture, not a word, a raised hand, and 103 stops. They sit on a low concrete wall, the ruins of some Agency outpost behind them, and neither speaks for a long time. The outpost is a shell. The windows are gone. The door hangs off one hinge. Inside, there is a desk and a chair and nothing else, and the desk has a drawer that will not open, and the chair is on its side, and the floor is covered in dust that has been there for years.</p>
+  <p>The wall is cold. The concrete is rough and damp, and the dampness soaks through their clothes, and neither of them moves to a drier spot, because moving would be a concession, and concessions are not yet possible. They sit with their backs to the outpost and their faces to the road, and the road goes on ahead, and neither of them looks at it.</p>
+  <p>118 breaks the silence first. He says he needs to know who he is walking with. His voice is low and even, the voice of a man who has rehearsed this sentence for a long time. He does not look at 103 when he says it. He looks at the road. 103 does not answer at once. He looks at his hands. They are large and scarred and still. Then he starts to talk, and the talking does not stop until the whole of his life is on the ground between them.</p>
+
+  <h2>Act II — 103's Confession</h2>
+  <p>103 tells it in order, without drama, the way a man reads a report he wrote about himself. He was an architect. He had a wife and two children. He had debts he could not pay, the kind that do not go away, the kind that eat the house and then the marriage. The car crash came on a wet road, late, with him at the wheel. His wife and his children died. He survived with almost nothing wrong with him, which is the part that broke him.</p>
+  <p>He does not cry when he says it. He has cried already, years ago, alone, in a house that was too big for one person, and the crying did not help. So now he says it flat, the way you state a measurement, and the flatness is worse than crying would be. The flatness is the sound of a man who has said these words so many times in his head that they have worn smooth, and the smoothness is the sound of something that used to be sharp and is now just flat.</p>
+  <p>He talks about his wife. Her name is not given. She is not a name in this story. She is a presence, a warmth, a hand on his arm, a voice in the kitchen. He talks about her the way you talk about a room you used to live in, with the knowledge that the room is still there and you are not in it. He talks about the children. They are small in his telling. They are always small. They do not grow up in his memory, because growing up would mean they were alive, and they are not.</p>
+  <p>After the crash, the debt did not die with his family. It grew. Interest on grief. The Agency found him at the bottom of it. They offered money, a lot of money, and a purpose that sounded like salvation: build cages for the things coming through the rifts, and the debt disappears. He took the money. He stayed. He built. He told himself it was for them, for the family he had killed, that the work would mean their deaths had bought something. It did not. It bought more cages and more dead children.</p>
+  <p>He says the last part slowly, as if he is hearing it for the first time. The Agency's money is gone. The family is gone. The children he killed with his cages are gone. What is left is a man sitting on a wall, telling another man that he sold his guilt for money and the money did not buy back what he lost. The money bought a house he does not live in and a car he does not drive and a life he does not want, and the life is the worst purchase he ever made.</p>
+  <p>He talks about the first cage he built. It was a small one, a test, and the Agency said it was a proof of concept, and the proof of concept required one child, and the child was brought in by the hand, and the rift opened, and the thing came through, and the cage held, and the child did not. He says this in the same flat voice, and the flatness breaks on the word "child," and the break is the only crack in the whole confession, and the crack is enough.</p>
+
+  <h2>Act III — Playing the Past</h2>
+  <p>The player now plays 103's past as memory. The levels are small and ordinary, which makes them worse. A kitchen. A car on a wet road. A phone ringing in an empty house. A desk with Agency papers on it. The player walks through the crash, the funeral, the debt, the moment at the kitchen table when the Agency man sat down and named a number.</p>
+  <p>The mechanics are simple and heavy. No entities. No chases. Just walking and choosing, and the choices do not change the outcome, because the outcome is already known. The memory ends with 103 signing, and the pen feels heavier than any weapon in the game. The pen is a real pen, and the signing is a real signature, and the signature is on a real contract, and the contract is the thing that killed the children, and the player holds the pen and signs.</p>
+  <p>The kitchen is the worst of them. It is small and warm and lit by a single bulb, and the table has four chairs, and one of them is pushed in and one is pulled out, and the player knows which chair was his wife's without being told. The kitchen smells of coffee and toast. The coffee is in a pot on the stove. The toast is on a plate on the table. The plate is not empty. The toast is half-eaten.
+
+The half-eaten toast is the detail that breaks the player, because the half-eaten toast means someone was in the middle of something when the morning ended, and the something was never finished.</p>
+  <p>The phone on the wall rings, and it is the Agency, and the player can answer it or not, and either way the man at the table picks up the pen. The phone is a rotary phone, and it rings with a loud mechanical bell, and the bell is the sound of the morning ending, and the player answers it, and the voice on the other end is polite and professional and names a number, and the number is large, and the man at the table picks up the pen.</p>
+  <p>The car is next. The road is wet and dark and the headlights catch the rain. The player drives. The wheel is heavy. The children are in the back seat, quiet, and the wife is in the passenger seat, and she is saying something, and the player cannot quite hear it, and then the road bends and the car does not, and the sound is not a sound so much as a silence that lasts too long. The silence is the sound of the crash, and it is the loudest sound in the game, and it is not a sound at all.</p>
+  <p>The funeral is a corridor. The player walks down it. People stand on either side and do not look at him, and at the end of the corridor there is a room, and in the room there is a box, and the box is the size of a child, and the player stands there for as long as he can, and then the memory moves on.
+
+The corridor is long and the people are silent and the silence is the silence of a room full of people who do not know what to say, and the not-knowing is the truest thing in the memory.</p>
+  <p>The debt is a desk. Papers, numbers, red lines. The Agency man sits across from 103 and names a number, and the number is large, and 103 signs, and the signing is the moment the memory is about, and everything after it is the consequence. The Agency man is calm and well-dressed and does not look at 103's face. He looks at the contract. He is not cruel. He is efficient, and the efficiency is worse than cruelty, because cruelty would mean he cared.</p>
+
+  <h2>Act IV — Leaks from the Present</h2>
+  <p>The memories do not stay clean. Pieces of the present leak in, and the player has to notice them. A campfire on the road is not a campfire. It is the crash, burning again, and 103 walks through it without flinching because he has walked through it a thousand times. The flames are low and orange and they do not warm him, and the smoke smells of wet rubber and fuel, and he does not look at it, because looking at it does not help.
+
+The campfire is the car, and the car is on fire, and 103 is standing in the fire, and he does not feel the heat, because the heat is not real, or it is real and he has stopped feeling it, and the two possibilities are the same.</p>
+  <p>A phone rings that is not there, and on the line is his wife's voice, saying the things she said on the last morning, and 103 answers her and then stops, because he knows she is not on any line. The voice is clear and close and it says the small ordinary things, the things that do not matter, and that is what makes it unbearable.
+
+The last morning was not dramatic. It was coffee and a shoe and a door, and the voice says the shoe, and 103 stands in the memory and listens, and the memory does not end. The shoe is on the floor by the door. The shoe is always on the floor by the door. The shoe is the thing he trips over every time he comes home, and he comes home, and the shoe is there, and the wife is not, and the shoe is the only thing that is still there.</p>
+  <p>These leaks are the game's way of saying that the past is not over. It is running underneath everything, and it will not stay buried. 118 watches 103 come back from these moments and says nothing for a while. He sees the way 103's hands shake when the memory releases him, and he does not comment on it. Then he speaks.</p>
+  <p>The shaking is the tell. 103's hands are steady through the confession and steady through the memory levels, and they shake only when the leaks come, and the shaking is the body's way of saying that the present has been breached, and the breach is real. 118 sees the shaking and understands it, because his own hands shake, and the shaking is the same shaking, and the sameness is the first thing they share.</p>
+
+  <h2>Act V — 118's Pushback</h2>
+  <p>118 does not let 103 keep the guilt alone. He answers with his own. His mother died while he was on Site-00, buried in the work, and he did not go to her. He was not there for her last moments. He has carried that the way 103 carries the crash: as a fact that does not get smaller, only quieter, and never quiet enough.</p>
+  <p>He says it simply. He was at the console. The rift was open. His mother was in a hospital three hundred miles away, and the phone rang, and he did not answer it, because the work was more important, and the work was always more important, and by the time he looked at the phone she was gone. He did not go to the funeral. He went back to the console. The console is where he lives. The console is where he has always lived. The console is the reason his mother died alone, and he knows it, and the knowing is the thing he carries.</p>
+  <p>He says his mother's name. It is the only name in the story that is not a number, and the name is ordinary, and the ordinariness is the point. She was an ordinary woman who had an ordinary son who chose extraordinary work over her, and the choosing is the thing that cannot be undone.</p>
+  <p>They argue. 103 says 118 could not have known. 118 says he could have chosen to know. 103 says the Agency took the choice. 118 says the Agency took the choice from both of them, and that is the point: they are both men who let the work stand between them and the people who needed them. The argument is not loud. It is two tired men saying true things in a low voice, and it is the first honest thing either of them has said.</p>
+  <p>The argument does not resolve. It does not need to. It just runs out, the way a fire runs out of wood, and what is left is the warmth and the ash, and they sit in it. The ash is the truth, and the truth is that they are both guilty, and the guilt is the only thing they have in common, and the common is enough.</p>
+
+  <h2>Act VI — Trust</h2>
+  <p>It ends without a handshake. It ends with silence that is different from the silence before. They sit together and look at the road ahead, and the wariness is gone, replaced by something heavier and more useful: trust earned by confession.</p>
+  <p>The silence is not the same silence as before. The first silence was the silence of two men who do not know each other. This silence is the silence of two men who know each other too well, and the knowing is not comfortable, but it is real, and the real is the thing they need.</p>
+  <p>Two facts are now clear, and they will decide Part VI. 103 is the one with someone to live for, the children he saved, the world he can still reach, the years he can still give. 118 is the one who has no one. No family left, no debts unpaid except the debt to the dead, no future that is not just more guilt. He has nothing left in his life but guilt and loneliness, and he knows it.</p>
+  <p>The facts are not stated. They are understood. The understanding is the trust, and the trust is the thing that 118 needs 103 to have, because 118 is about to ask 103 to do something that requires absolute trust, and the trust has to be real, and the real has to be earned, and it has been earned, here, on this wall, in this silence.</p>
+  <p>This is also why the part is called what it is. In Part VI, one of them will be left behind. It will be 103, the man left behind, standing in the ruins, alive, carrying the name of the man who stayed. That is the title's meaning, and it is the reason 118 can do what he does next.</p>
+  <p><strong>Game End (Part V).</strong></p>
+</section><section id="part-6">
+<div class="stamp">PART VI // CLASSIFIED</div>
+
+  <header class="cover">
+    <div class="agency-header">Oganesson Studios — Storyline</div>
+    <h1>Part VI<span class="sub">The Final Sacrifice</span></h1>
+  </header>
+
+  
+
+  <p class="lede">The reunion. The lore. The descent to floor -23. The bleeding scar. The sacrifice. The aftermath. The credits.</p>
+  <div class="plate"><img src="assets/caves.jpg" alt="The caves plate" loading="lazy"><cap>Plate VI // Floor -23 // The Closing</cap></div>
+
+  <h2>Beat List</h2>
+  <ol class="clean">
+    <li>Act I — The Reunion: dialogue, files, tapes, the Keeper number rule, the 500 children.</li>
+    <li>Act II — The Ruins of Site-00: both entities arrive.</li>
+    <li>Act III — Descent to Floor -23: dual control, entities on different paths, rift found.</li>
+    <li>Act IV — The Closing: bleeding scar, the ask, the sacrifice.</li>
+    <li>Act V — Aftermath: entities dissolve, Agency exposed, yearly return.</li>
+    <li>End Credits: six lines.</li>
+  </ol>
+
+  <h2>Act I — The Reunion</h2>
+  <p>Trust is already earned, on the wall, in the silence of Part V. What remains is the record: the files, the tapes, the photographs the Agency left behind. They read them now, together, and the reading is the thing that turns trust into knowledge. The sharing is not clean. It comes in pieces, the way everything in this story comes in pieces, and each piece has to be laid on the ground and looked at before the next one can be added. The laying and looking takes time, and the time is not comfortable, but it is necessary, and the necessary is the thing they do.</p>
+  <p>They sit in the ruins of an Agency outpost. The outpost is a shell of concrete and rusted rebar, and the wind moves through the broken walls. 118 talks about the island, the Lighthouse, the gyro sphere, the sea. 103 talks about the caves, the Behemoth, the children, the collapse. They talk about the phone call, and how the Entity used their families against them.</p>
+  <p>The talking is not easy. Each sentence has to be pulled out, the way a splinter is pulled out, and the pulling hurts, and the hurt is the price of the honesty. But the honesty is the thing they need, because the next part requires it, and the requiring is not negotiable.</p>
+  <div class="locked">
+    <div class="locked-bar"><span class="speaker">Keeper-118</span></div>
+    <div class="locked-quote"><span class="line">"When we were on that phone... I heard you. Trying to save those children."</span></div>
+  </div>
+  <div class="locked">
+    <div class="locked-bar"><span class="speaker">Keeper-103</span></div>
+    <div class="locked-quote"><span class="line">"I heard you too. Trying to survive. To keep going."</span></div>
+  </div>
+  <div class="locked">
+    <div class="locked-bar"><span class="speaker">Keeper-118</span></div>
+    <div class="locked-quote"><span class="line">"Let's keep it that way."</span></div>
+  </div>
+  <div class="locked">
+    <div class="locked-bar"><span class="speaker">Keeper-103</span></div>
+    <div class="locked-quote"><span class="line">"...yeah. Let's."</span></div>
+  </div>
+  <p>The two architects finally understand the full horror of what the Agency has done through the files, tapes, recordings, and images they find through gameplay across various places, and connect everything together before entering Site-00 to understand things properly. The files are in drawers and on shelves and in cabinets that have been left open by someone who did not expect to be found. The tapes are in a box under a desk. The recordings are on a machine that still works, barely, and plays them back in a voice that is too flat to be human and too tired to be a machine.</p>
+  <p>The files are not organised. They are the accumulation of years of work, and the accumulation is messy, and the messiness is the Agency's real face. There are budget reports next to autopsy reports next to containment schematics next to photographs of children, and the mixing is not accidental. It is the way the Agency thinks: everything is a resource, and resources are interchangeable, and the interchangeability is the crime.</p>
+  <p>They understand that the Keeper in their designation means the architect for the cage, and the number resembles the id or number of the Entity they built the cage for. For example, Keeper-118 built the cage for the 118th entity. Keeper-103 built the cage for the 103rd. The number is not a name. It is an inventory number, and they are the items in the inventory. The understanding of this is the moment the game changes, because the moment is the moment they stop being architects and start being evidence.</p>
+  <p>They also realise that each time the rift was opened and some entity was created, the Agency sacrificed or murdered a group of 5 children. And since it has already been done more than 118 times, more than 500 children have been brutally murdered for the Agency's own greed for power. The number sits in the room like a third person. 500. They do not say it again. They do not need to. The number is in the files and in the tapes and in the photographs, and the number is the thing the player carries out of this part, and the carrying is the point.</p>
+
+  <h2>Act II — The Ruins of Site-00</h2>
+  <p>Both Keepers enter the half-destroyed ruins of Site-00. The facility is worse than the memory. In memory it was clean and bright and terrible. In reality it is rubble and water and dark. The corridors that 118 walked in his memory are now open to the sky in places, and the sky is grey, and the grey light makes everything look like a photograph of something that happened to someone else.</p>
+  <p>The air is wet and cold and smells of old concrete and something else, something that might be the Void itself, a smell that is not a smell but a pressure behind the eyes. The floor is uneven. The walls are cracked. The doors are open or missing. The facility is not a building anymore. It is a wound in the ground, and they are walking into it.</p>
+  <p>The two Entities, the intelligent, adaptive First Entity from Parts I to III and the massive, brutal cave entity from Part IV, arrive to protect the rift. They do not arrive together. The First Entity is already here, in the upper levels, in the walls, in the way the air moves. The Behemoth comes from below, from the caves that connect to Site-00, and its bioluminescent veins light the lower corridors in slow blue-green pulses that the player can see from a long way off.</p>
+  <p>The two Entities are different in every way. One is smart and slow and patient. The other is blind and fast and loud. Together they are worse than either alone, because they cover each other's weaknesses. The First Entity can see. The Behemoth can hear. Between them there is no hiding, and the no-hiding is the design problem the player has to solve on the way down.</p>
+  <p>The Entities do not attack immediately. They wait. The waiting is worse than the attacking, because the waiting means they know the Keepers are here, and they are deciding how to use that knowledge. The player can feel them deciding. The air changes. The light changes. The building breathes.</p>
+
+  <h2>Act III — Descent to Floor -23</h2>
+  <p>Here the players play as both Keeper-118 and Keeper-103, using 118 to solve complex puzzles and 103 to distract or fight the entities. The switching is instant, with a short cooldown, and both keepers share one camera space, so the player always knows where both of them are. The sharing is the thing that makes the descent possible, and the cooldown is the thing that makes it hard.</p>
+  <p>They fight their way down through the ruins. The Entities attack from different paths in the same chase sequences, forcing the two Keepers to work together under extreme pressure. 118 opens a door while 103 holds the Behemoth in a corridor. 103 breaks a wall while 118 routes the First Entity into a dead end. The cooperation is not graceful. It is desperate, and it works, and sometimes it does not, and someone gets hurt, and they keep going.</p>
+  <p>The puzzles are 118's work. They are the kind of puzzle that only an architect can solve: load-bearing analysis, structural weakness, hidden passages, security overrides. The puzzles are not arbitrary. They are the building's own logic, and 118 reads them the way he read Site-00, with the slow certainty of a man who built things like this for a living. 103 cannot solve them. 103 can only stand in front of the Entity and be large and loud and in the way.</p>
+  <p>They discover the true rift is hidden on floor -23, far deeper than they ever imagined. The descent is long. The numbers on the wall count down, and each number is a floor, and each floor is worse than the one above it. The air gets thicker. The light gets thinner. The Entities get closer. The walls get wetter. The concrete changes colour, from grey to brown to black, and the black is not paint. It is the Void, seeping through the cracks.</p>
+  <p>By floor -20 the building is no longer a building. It is a throat, and they are going down it, and the walls are wet, and the sound of the Behemoth's pulses is everywhere, and the First Entity's pressure is everywhere, and the only thing that keeps them moving is the fact that stopping is worse.
+
+The throat narrows. The stairs are steep and wet. The handrails are gone. The walls sweat, and the sweating is the building's last response to the Void, and the response is fear, and buildings do not feel fear, but this one does.</p>
+  <p>By floor -22 the Entities are in the stairwell with them. Not ahead, not behind, but with them, in the same space, and the space is too small for four bodies, and the player has to manage all four, the two keepers and the two entities, and the managing is the hardest thing in the game.
+
+103 throws something to draw the Behemoth. 118 seals a door to slow the First Entity. The door holds. The throwing works. They descend.</p>
+
+  <h2>Act IV — The Closing</h2>
+  <p>They reach the bleeding scar in reality. It is on floor -23, in a chamber that should not exist, and it is not a door or a hole or a crack. It is a wound. The air around it shimmers and bends, and the light that passes through it comes back wrong, and the sound that passes through it comes back as something else.
+
+It is the place where the Void touches their world, and it is the source of the hunger and the grief that feed the entities and keep them alive.</p>
+  <p>The chamber is round and high and the walls are smooth, smoother than concrete, smoother than stone. The smoothness is wrong. It is the smoothness of something that has been worn down by pressure, and the pressure is the Void, and the Void has been pressing against this wall for a long time.
+
+The scar is in the centre of the floor, a circle of light that is not light, and the light is the colour that does not have a name, and the colour is the colour of the thing that came through the rift in Site-00, and the thing is here, in the light, and it is waiting.</p>
+  <p>Keeper-118 explains to Keeper-103 that the rift is what connects their reality to the entities' reality. It is a scar, giving the energy and the fuel to the entities to survive. The rift makes the grief and hunger of the entities grow. As long as it is open, they will keep coming, and the Agency will keep opening it, and the children will keep dying. The explanation is calm. 118 has known this for a long time. He has known it since Site-00, and the knowing is the reason he is here, and the here is the reason he is going to die.</p>
+  <p>He tells Keeper-103 that the rift needs a sacrifice which looks like a betrayal, from someone trusted. The rift does not close from force. It closes from loss. Someone has to be taken from it by someone it trusts, and the taking has to be real, not staged, not symbolic.
+
+The killer has to mean it, and the victim has to let them. The rift reads intention, and the intention has to be genuine, and the genuine is the thing that cannot be faked.</p>
+  <p>Then Keeper-118 asks Keeper-103 to kill him with his own hands.</p>
+  <div class="locked">
+    <div class="locked-bar"><span class="speaker">Keeper-103</span></div>
+    <div class="locked-quote"><span class="line">"Why.. There should be another way.. or-or else kill me instead?"</span></div>
+  </div>
+  <div class="locked">
+    <div class="locked-bar"><span class="speaker">Keeper-118</span></div>
+    <div class="locked-quote"><span class="line">"You more people to save, people you can live for.. I don't"</span></div>
+  </div>
+  <div class="locked">
+    <div class="locked-bar"><span class="speaker">Keeper-103</span></div>
+    <div class="locked-quote"><span class="line">"No-no- NO there should be a way to save all"</span></div>
+  </div>
+  <div class="locked">
+    <div class="locked-bar"><span class="speaker">Keeper-118</span></div>
+    <div class="locked-quote"><span class="line">"Survival is not an option for all.. my friend, Sometimes, we have to let some go, to save many more.. "</span></div>
+  </div>
+  <p>The Entities desperately try to stop the sacrifice as they try to open the locked and sealed doors of the facility to enter the rift area. The doors shake. The walls crack. The First Entity pushes at the geometry it cannot understand, and the Behemoth throws itself against the metal, and the sound is enormous, and the doors hold, for now. The holding is temporary. The player knows it is temporary. The keepers know it is temporary. The temporary is all they have.</p>
+  <p>Then, in the middle of the noise, Keeper-118 says:</p>
+  <div class="locked">
+    <div class="locked-bar"><span class="speaker">Keeper-118</span></div>
+    <div class="locked-quote"><span class="line">"The children, You saved them... Let's Save them all, and keep it that way, forever.."</span></div>
+  </div>
+  <p>Keeper-103 hugs Keeper-118 tightly and tear drops start falling down his face. The hug is not gentle. It is the hug of a man holding onto the only thing he has left, and the holding is desperate, and the desperation is the love, and the love is the thing that makes the sacrifice possible, because the sacrifice requires trust, and the trust requires love, and the love is here, in the hug, in the tears, in the way 103 holds 118 and 118 holds 103 back.</p>
+  <div class="locked">
+    <div class="locked-bar"><span class="speaker">Keeper-103</span></div>
+    <div class="locked-quote"><span class="line">"You Saved Me, You saved them. I-I cant.."</span></div>
+  </div>
+  <div class="locked">
+    <div class="locked-bar"><span class="speaker">Keeper-118</span></div>
+    <div class="locked-quote"><span class="line">"You saved them, You saved yourself... and there are thousands more still needed to be saved.. for them.. for the kids.. you will have to do it. I have nothing left in my life.. just guilt and loneliness, but you do.. Now, do it, NOW"</span></div>
+  </div>
+  <p>As Keeper-118 shouts "Now", Keeper-103 gets taken aback. The shout is not a shout. It is a command, and the command is the last thing 118 will ever say to 103, and the lastness is in the voice, and 103 hears it, and the hearing is the thing that makes his hand move.</p>
+  <p>Then Keeper-118 hands over the knife to Keeper-103 to do the final kill. Keeper-103, the player, makes the heartbreaking choice and delivers the killing blow. He cries as Keeper-118 falls on the ground and holds him for a moment, as the entities finally break open the door and enter.</p>
+  <p>The moment is not quick. 103 holds 118 and 118 holds 103 back, and the Entities come in, and the scar in reality takes the sacrifice, and the light changes, and the sound changes, and everything that was wrong about the room becomes something else. The something else is not right. It is not good. It is just less wrong, and the less wrong is all they get.</p>
+
+  <h2>Act V — Aftermath</h2>
+  <p>The Entities dissolve into plasmatic dust as their source of power, hunger, and reality is cut off. They do not scream. They come apart, slowly, into light and dust, and the dust settles on the floor and on 103's hands and on 118's body, and the room is quiet for the first time in the whole game. The quiet is not peace. It is the absence of everything, and the absence is the thing 103 has to live in now.</p>
+  <p>Keeper-103, broken with guilt, exposes the Agency to the rest of the world with the evidence he collected throughout the play. The files and tapes and recordings go out. The number, 500, goes out. The Keeper number rule goes out. The world learns what the Agency did, and the learning does not fix anything, but it is the only thing 103 can do, so he does it. The exposing takes months. The months are hard. The hard is the cost of the truth, and the truth is the only thing 103 has left.</p>
+  <p>Every year, on the day when Keeper-118 made the sacrifice, he returns alone to the ruins of Site-00 to honour Keeper-118's sacrifice. Each year he tells how his sacrifice saved the lives of thousands of kids. He stands in the chamber where the scar was, and the scar is closed, and the room is just a room, and he talks to a man who is not there, and the talking is the only thing that keeps the guilt from eating him the way it ate 118.</p>
+  <p>The talking is not a speech. It is a report. He tells 118 what he did this year. He tells him about the children he saved. He tells him about the Agency people who were caught. He tells him about the world, which is still broken, and which is slightly less broken than it was, and the slightly is the thing 118 bought with his life.</p>
+  <p>He is the man left behind. He carries the name. He carries the guilt. He carries the children he saved and the children he did not. He carries all of it, every year, and he does not put it down, because putting it down would mean 118 died for nothing, and 118 did not die for nothing.</p>
+
+  <h2>End Credits</h2>
+  <div class="credits">
+    <span class="line">"The Echo"</span>
+    <span class="line">'Do You Understand It Now, Or Is It Still Something Unanswered'</span>
+    <span class="line">'Sacrifices Not Just Save Multiple People, They Break Some Too'</span>
+    <span class="line">'Sometimes, The Survival Is Not An Option'</span>
+    <span class="line">'A Hero Doesn't Just Save Multiple, He Sacrifices Himself In The Process'</span>
+    <span class="line">'Some Goodbyes Are Permanent'</span>
+    <span class="line">'True Horror Isn't Fear, It's The Guilt Of Doing Something You Shouldn't Have... Lets Keep It That Way'</span>
+    <span class="line"><strong>Series End.</strong></span>
+  </div>
+</section>
+
+  <div class="footer">
+    THE ECHO — THE COMPLETE STORY<br>
+    A Tragedy of Hubris, Guilt, Betrayal, Sacrifice and the Cost of Closing the Rift<br>
+    © THE OGANESSON STUDIOS • 2026–Eternity<br>
+    <a href="storyline/index.html">Storyline hub</a> · <a href="gdd.html">GDD</a> · <a href="../README.md">README</a>
+  </div>
+</div>
+
+
+<script>
+  (function(){
+    var bar=document.getElementById('progress');
+    if(!bar) return;
+    function update(){
+      var h=document.documentElement;
+      var scrolled=h.scrollTop||document.body.scrollTop;
+      var total=(h.scrollHeight-h.clientHeight)||1;
+      bar.style.width=(scrolled/total*100)+'%';
+    }
+    window.addEventListener('scroll',update,{passive:true});
+    update();
+  })();
+</script>
+<script>
+  (function(){
+    if(!('IntersectionObserver' in window)) return;
+    var wrap=document.querySelector('.wrap');
+    if(!wrap) return;
+    var els=Array.prototype.slice.call(wrap.children);
+    els.forEach(function(el,i){ el.classList.add('reveal'); el.style.transitionDelay=(Math.min(i,8)*0.05)+'s'; });
+    var io=new IntersectionObserver(function(entries){
+      entries.forEach(function(e){ if(e.isIntersecting){ e.target.classList.add('in'); io.unobserve(e.target);} });
+    },{threshold:0.08, rootMargin:'0px 0px -40px 0px'});
+    els.forEach(function(el){ io.observe(el); });
+  })();
+</script>
+</body>
+</html>
