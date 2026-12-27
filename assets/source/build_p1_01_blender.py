@@ -255,7 +255,7 @@ for i in range(3):
     cyl(f'vial_cap_{i}', 0.021, 0.012, loc=(x, rack_y, rack_z+0.12), mat=cap_mat, seg=32)
     tor(f'vial_knurl_{i}', 0.022, 0.004, loc=(x, rack_y, rack_z+0.115), mat=brushed, seg=32)
     cyl(f'vial_septum_{i}', 0.017, 0.004, loc=(x, rack_y, rack_z+0.124), mat=rubber, seg=16)
-    tube(f'needle_{i}', (x, rack_y, rack_z+0.13), (x*0.3, -0.22, 1.27), r=0.005, mat=brushed, seg=8)
+    tube(f'needle_{i}', (x, rack_y, rack_z+0.13), (x*0.3, -0.22, 1.27), r=0.006, mat=brushed, seg=8)
 box('serum_rack', 0.46, 0.04, 0.46, loc=(0, rack_y, rack_z), mat=brushed, bevel=0.01)
 
 # straps
