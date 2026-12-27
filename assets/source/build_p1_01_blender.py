@@ -216,18 +216,18 @@ rack_z = 1.0
 for i in range(3):
     x = -0.18 + i*0.18
     # vial
-    cyl(f'vial_{i}', 0.019, 0.24, loc=(x, -0.42, rack_z), mat=glass, seg=24)
-    cyl(f'vial_liq_{i}', 0.017, 0.14, loc=(x, -0.42, rack_z-0.05), mat=serum, seg=24)
+    cyl(f'vial_{i}', 0.019, 0.24, loc=(x, -0.34, rack_z), mat=glass, seg=24)
+    cyl(f'vial_liq_{i}', 0.017, 0.14, loc=(x, -0.34, rack_z-0.05), mat=serum, seg=24)
     # label band
-    cyl(f'vial_label_{i}', 0.020, 0.06, loc=(x, -0.42, rack_z), mat=leather, seg=24)
+    cyl(f'vial_label_{i}', 0.020, 0.06, loc=(x, -0.34, rack_z), mat=leather, seg=24)
     # cap
-    cyl(f'vial_cap_{i}', 0.021, 0.012, loc=(x, -0.42, rack_z+0.12), mat=brass, seg=24)
-    tor(f'vial_knurl_{i}', 0.022, 0.004, loc=(x, -0.42, rack_z+0.115), mat=steel, seg=24)
-    cyl(f'vial_septum_{i}', 0.017, 0.004, loc=(x, -0.42, rack_z+0.124), mat=rubber, seg=16)
+    cyl(f'vial_cap_{i}', 0.021, 0.012, loc=(x, -0.34, rack_z+0.12), mat=brass, seg=24)
+    tor(f'vial_knurl_{i}', 0.022, 0.004, loc=(x, -0.34, rack_z+0.115), mat=steel, seg=24)
+    cyl(f'vial_septum_{i}', 0.017, 0.004, loc=(x, -0.34, rack_z+0.124), mat=rubber, seg=16)
     # needle line to head clamp
-    tube(f'needle_{i}', (x, -0.42, rack_z+0.13), (x*0.3, -0.22, 1.27), r=0.003, mat=steel)
+    tube(f'needle_{i}', (x, -0.34, rack_z+0.13), (x*0.3, -0.22, 1.27), r=0.003, mat=steel)
 # rack frame
-box('serum_rack', 0.46, 0.04, 0.46, loc=(0, -0.44, rack_z), mat=steel, bevel=0.01)
+box('serum_rack', 0.46, 0.04, 0.46, loc=(0, -0.36, rack_z), mat=steel, bevel=0.01)
 
 # straps: 4 x 45mm, two across seat, two across back
 for i, y in enumerate((-0.1, 0.1)):
