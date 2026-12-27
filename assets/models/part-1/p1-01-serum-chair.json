@@ -6,6 +6,12 @@
   "units": "meters",
   "origin": "center bottom (floor)",
   "up_axis": "Y",
+  "size_m": [
+    1.0,
+    1.5,
+    0.7
+  ],
+  "triangles": 51944,
   "textures": [
     "concrete_color.png",
     "concrete_normal.png",
@@ -15,9 +21,11 @@
     "leather_normal.png",
     "rubber_color.png",
     "serum_color.png",
+    "stamp_color.png",
     "steel_color.png",
-    "steel_normal.png"
+    "steel_normal.png",
+    "stencil_color.png"
   ],
   "file": "assets/models/part-1/p1-01-serum-chair.glb",
-  "version": "v2 enhanced"
+  "version": "v3 detailed"
 }
