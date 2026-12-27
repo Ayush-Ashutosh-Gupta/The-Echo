@@ -208,20 +208,20 @@ sph('gauge_center', 0.004, loc=(cp_cx, cp_cy+0.025, cp_cz+0.026), mat=glow, seg=
 tor('gauge_ticks', 0.029, 0.0015, loc=(cp_cx, cp_cy+0.022, cp_cz+0.022), rot=(math.radians(30),0,0), mat=brushed, seg=32)
 # buttons 18mm in 2x2
 for i in range(4):
-    bx = cp_cx - 0.06 + (i%2)*0.04
-    by = cp_cy - 0.02 + (i//2)*0.04
-    bz = cp_cz - 0.02
+    bx = cp_cx - 0.025 + (i%2)*0.05
+    by = cp_cy - 0.03
+    bz = cp_cz - 0.03 + (i//2)*0.04
     b = cyl(f'button_{i}', 0.009, 0.010, loc=(bx, by, bz), rot=(math.radians(30),0,0), mat=rubber, seg=16)
     sph(f'button_cap_{i}', 0.008, loc=(bx, by+0.003, bz+0.003), mat=plastic, seg=12)
-# switches with levers
+# switches with levers on sides
 for i in range(2):
-    sx = cp_cx - 0.02 + i*0.06
-    sy = cp_cy + 0.01
+    sx = cp_cx + (i*2-1)*0.08
+    sy = cp_cy
     sz = cp_cz - 0.04
     box(f'switch_{i}', 0.012, 0.018, 0.01, loc=(sx, sy, sz), mat=plastic, bevel=0.002, rot=(math.radians(30),0,0))
-    tube(f'switch_lever_{i}', (sx, sy, sz), (sx, sy+0.015, sz+0.02), r=0.003, mat=brushed, seg=8)
-# readout
-box('readout', 0.06, 0.003, 0.025, loc=(cp_cx, cp_cy, cp_cz-0.05), mat=glow, bevel=0.002, rot=(math.radians(30),0,0))
+    tube(f'switch_lever_{i}', (sx, sy, sz), (sx, sy+0.02, sz+0.025), r=0.003, mat=brushed, seg=8)
+# readout below buttons
+box('readout', 0.06, 0.003, 0.025, loc=(cp_cx, cp_cy-0.02, cp_cz-0.06), mat=glow, bevel=0.002, rot=(math.radians(30),0,0))
 
 # serum rack behind headrest
 rack_z = 1.0
