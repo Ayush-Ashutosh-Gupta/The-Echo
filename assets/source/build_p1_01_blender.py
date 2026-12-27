@@ -136,7 +136,7 @@ button_black = make_material('button_black', base=(0.05,0.05,0.05), metallic=0.4
 
 # ---------------------------------------------------------------- geometry
 NLEGS = 5
-LEGR = 0.35
+LEGR = 0.33
 for i in range(NLEGS):
     ang = i * (2*math.pi/NLEGS)
     x = LEGR*math.cos(ang); y = LEGR*math.sin(ang)
@@ -242,7 +242,7 @@ for j, digit in enumerate('118'):
     box(f'readout_digit_{j}', 0.006, 0.004, 0.02, loc=(dx, cp_cy-0.018, cp_cz-0.05), mat=glow_amber, bevel=0.001, rot=(math.radians(30),0,0))
 
 # serum rack behind headrest, 0.06 clear of back panel
-rack_y = -0.40
+rack_y = -0.41
 rack_z = 1.0
 # brackets
 tube('rack_bracket_left', (-0.18, -0.34, 0.95), (-0.18, rack_y+0.02, 0.95), r=0.012, mat=frame_mat, seg=8)
