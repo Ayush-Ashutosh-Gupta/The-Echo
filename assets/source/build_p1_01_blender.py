@@ -196,8 +196,12 @@ def make_curve_tube(name, points, radius, mat):
 clear_scene()
 
 bpy.context.scene.render.engine = 'CYCLES'
-bpy.context.scene.cycles.samples = 48
+bpy.context.scene.cycles.samples = 24
 bpy.context.scene.cycles.use_denoising = True
+try:
+    bpy.context.scene.cycles.denoiser = 'NLM'
+except Exception:
+    pass
 bpy.context.scene.render.resolution_x = 1600
 bpy.context.scene.render.resolution_y = 1000
 bpy.context.scene.render.image_settings.file_format = 'PNG'
