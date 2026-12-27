@@ -198,8 +198,9 @@ cp_cx, cp_cy, cp_cz = 0.275, 0.05, 0.78
 cp = box('control_panel', 0.20, 0.02, 0.15, loc=(cp_cx, cp_cy, cp_cz), mat=plastic, bevel=0.01)
 cp.rotation_euler = (math.radians(30), 0, 0)
 # gauge 60mm: bezel, glass, needle, tick ring
-tor('gauge_bezel', 0.030, 0.003, loc=(cp_cx, cp_cy+0.02, cp_cz+0.02), rot=(math.radians(30),0,0), mat=brushed, seg=32)
+tor('gauge_bezel', 0.030, 0.004, loc=(cp_cx, cp_cy+0.02, cp_cz+0.02), rot=(math.radians(30),0,0), mat=brushed, seg=32)
 cyl('gauge', 0.030, 0.010, loc=(cp_cx, cp_cy+0.02, cp_cz+0.02), rot=(math.radians(30),0,0), mat=frame_mat, seg=32)
+cyl('gauge_face', 0.028, 0.002, loc=(cp_cx, cp_cy+0.02, cp_cz+0.02), rot=(math.radians(30),0,0), mat=frame_mat, seg=32)
 cyl('gauge_glass', 0.028, 0.003, loc=(cp_cx, cp_cy+0.025, cp_cz+0.025), rot=(math.radians(30),0,0), mat=glass, seg=32)
 needle = box('gauge_needle', 0.002, 0.024, 0.002, loc=(cp_cx, cp_cy+0.025, cp_cz+0.026), mat=brushed, bevel=0)
 needle.rotation_euler = (math.radians(30), 0, math.radians(30))
