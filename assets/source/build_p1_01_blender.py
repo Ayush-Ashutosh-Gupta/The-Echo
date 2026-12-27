@@ -297,7 +297,7 @@ def cp_target_names():
     return set(o.name for o in bpy.context.scene.objects if o.type=='MESH' and (o.name.startswith('control_') or o.name.startswith('gauge') or o.name.startswith('button') or o.name.startswith('switch') or o.name=='readout'))
 
 def serum_target_names():
-    return set(o.name for o in bpy.context.scene.objects if o.type=='MESH' and (o.name.startswith('vial_') or o.name.startswith('needle_') or o.name=='serum_rack'))
+    return set(o.name for o in bpy.context.scene.objects if o.type=='MESH' and (o.name.startswith('vial_') or o.name=='serum_rack'))
 
 def head_target_names():
     return set(o.name for o in bpy.context.scene.objects if o.type=='MESH' and (o.name.startswith('jaw_') or o.name.startswith('clamp_') or o.name.startswith('head_') or o.name=='headrest' or o.name=='head_clamp'))
