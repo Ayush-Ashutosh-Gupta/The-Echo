@@ -1,5 +1,5 @@
-import bpy, bmesh, os, math, sys
-from mathutils import Vector, Matrix
+import bpy, os, math, sys
+from mathutils import Vector
 
 ROOT = "/workspace/chats/f810ccacde4a924bdf2ebef6"
 PREV = os.path.join(ROOT, "assets", "previews", "part-1")
@@ -43,13 +43,12 @@ def make_material(name, base=(0.1,0.1,0.1), metallic=0.0, roughness=0.5, aniso=0
     if emission > 0:
         bsdf.inputs['Emission Color'].default_value = (*base, 1)
         bsdf.inputs['Emission Strength'].default_value = emission
-    # procedural roughness (low contrast, clamped)
     tex = node(nt, 'ShaderNodeTexNoise', (-500, 100)); tex.inputs['Scale'].default_value = normal_tex_scale * 0.5
     ramp = node(nt, 'ShaderNodeValToRGB', (-250, 100))
     ramp.color_ramp.elements[0].position = 0.35
-    ramp.color_ramp.elements[0].color = (max(0.25, roughness*0.85),)*3 + (1,)
+    ramp.color_ramp.elements[0].color = (max(0.15, roughness*0.85),)*3 + (1,)
     ramp.color_ramp.elements[1].position = 0.65
-    ramp.color_ramp.elements[1].color = (min(0.6, roughness*1.15),)*3 + (1,)
+    ramp.color_ramp.elements[1].color = (min(0.7, roughness*1.15),)*3 + (1,)
     link(nt, tex.outputs['Fac'], ramp.inputs['Fac'])
     link(nt, ramp.outputs['Color'], bsdf.inputs['Roughness'])
     if normal_scale > 0:
@@ -115,134 +114,146 @@ bpy.context.scene.render.resolution_y = 1000
 bpy.context.scene.render.image_settings.file_format = 'PNG'
 
 # materials
-steel = make_material('steel', base=(0.12,0.13,0.14), metallic=1.0, roughness=0.25, aniso=0.5, normal_scale=0.06, normal_tex_scale=1500)
-leather = make_material('leather', base=(0.18,0.10,0.06), metallic=0.0, roughness=0.5, normal_scale=0.12, normal_tex_scale=800, sheen=0.15)
-plastic = make_material('plastic', base=(0.08,0.08,0.09), metallic=0.0, roughness=0.5)
-glass = make_material('glass', base=(0.85,0.92,0.95), metallic=0.0, roughness=0.02, transmission=0.92, ior=1.45)
+brushed = make_material('brushed', base=(0.55,0.57,0.60), metallic=1.0, roughness=0.3, aniso=0.6, normal_scale=0.03, normal_tex_scale=1200)
+frame_mat = make_material('frame_mat', base=(0.05,0.05,0.05), metallic=0.6, roughness=0.4, normal_scale=0.04, normal_tex_scale=900)
+leg_mat = make_material('leg_mat', base=(0.04,0.04,0.04), metallic=0.3, roughness=0.6)
+leather = make_material('leather', base=(0.10,0.09,0.08), metallic=0.0, roughness=0.55, normal_scale=0.15, normal_tex_scale=800, sheen=0.1)
 rubber = make_material('rubber', base=(0.03,0.03,0.03), metallic=0.0, roughness=0.6)
-brass = make_material('brass', base=(0.7,0.55,0.2), metallic=1.0, roughness=0.28, aniso=0.4)
-serum = make_material('serum', base=(0.2,0.8,0.75), metallic=0.0, roughness=0.15, transmission=0.6, ior=1.33, emission=0.15)
+glass = make_material('glass', base=(0.85,0.92,0.95), metallic=0.0, roughness=0.05, transmission=0.95, ior=1.45)
+serum = make_material('serum', base=(0.1,0.7,0.4), metallic=0.0, roughness=0.15, transmission=0.5, ior=1.33, emission=0.6)
+plastic = make_material('plastic', base=(0.12,0.12,0.13), metallic=0.0, roughness=0.5)
+cap_mat = make_material('cap_mat', base=(0.45,0.08,0.08), metallic=0.8, roughness=0.35)
 glow = make_material('glow', base=(0.3,0.9,0.85), metallic=0.0, roughness=0.2, emission=2.0)
+webbing = make_material('webbing', base=(0.08,0.07,0.06), metallic=0.0, roughness=0.7, normal_scale=0.2, normal_tex_scale=600)
+floor_mat = make_material('floor_mat', base=(0.05,0.05,0.055), metallic=0.1, roughness=0.35)
 
 # ---------------------------------------------------------------- geometry (metres)
-# base legs: 5, 0.44 long, radius 0.024, z=0.115, radial 72 deg
 NLEGS = 5
 LEGR = 0.35
 for i in range(NLEGS):
     ang = i * (2*math.pi/NLEGS)
     x = LEGR*math.cos(ang); y = LEGR*math.sin(ang)
-    tube(f'leg_{i}', (0,0,0.115), (x,y,0.115), r=0.024, mat=steel)
-    # castor at outer end
-    # fork plate horizontal at z=0.115
-    box(f'castor_{i}_plate', 0.09, 0.09, 0.012, loc=(x,y,0.109), mat=steel, bevel=0.003)
-    # two fork arms down to wheel
-    for dx in (-0.025, 0.025):
-        # arm along radial? just vertical-ish
-        tube(f'castor_{i}_arm_{dx}', (x+dx*math.cos(ang+math.pi/2), y+dx*math.sin(ang+math.pi/2), 0.109),
-             (x+dx*math.cos(ang+math.pi/2), y+dx*math.sin(ang+math.pi/2), 0.0375), r=0.01, mat=steel)
-    # axle
+    tube(f'leg_{i}', (0,0,0.115), (x,y,0.115), r=0.024, mat=leg_mat)
+    # castor
+    box(f'castor_{i}_plate', 0.09, 0.09, 0.012, loc=(x,y,0.109), mat=brushed, bevel=0.003)
     axdir = (math.cos(ang+math.pi/2), math.sin(ang+math.pi/2), 0)
+    # two fork arms 0.008 thick hugging the wheel
+    for sgn in (-1, 1):
+        off = sgn*0.03
+        ox = x + off*axdir[0]; oy = y + off*axdir[1]
+        tube(f'castor_{i}_arm_{sgn}', (ox, oy, 0.109), (ox, oy, 0.0375), r=0.008, mat=brushed, seg=8)
+    # axle pin
     tube(f'castor_{i}_axle', (x-0.04*axdir[0], y-0.04*axdir[1], 0.0375),
-         (x+0.04*axdir[0], y+0.04*axdir[1], 0.0375), r=0.008, mat=steel)
+         (x+0.04*axdir[0], y+0.04*axdir[1], 0.0375), r=0.006, mat=brushed, seg=8)
     # wheel
     cyl(f'castor_{i}_wheel', 0.0375, 0.03, loc=(x,y,0.0375), rot=(math.pi/2,0,ang+math.pi/2), mat=rubber, seg=24)
-    tor(f'castor_{i}_tread', 0.0375, 0.004, loc=(x,y,0.0375), rot=(math.pi/2,0,ang+math.pi/2), mat=rubber, seg=24)
+    # ribbed tread
+    for k in range(4):
+        tor(f'castor_{i}_tread_{k}', 0.0375, 0.0025, loc=(x,y,0.0375), rot=(math.pi/2,0,ang+math.pi/2), mat=rubber, seg=24)
 
 # gas column
-cyl('gas_col', 0.048, 0.305, loc=(0,0,0.2675), mat=steel, seg=24)
-# chrome sleeve
-cyl('gas_sleeve', 0.052, 0.12, loc=(0,0,0.175), mat=steel, seg=24)
-# collar ring
-tor('gas_collar', 0.055, 0.008, loc=(0,0,0.115), mat=steel, seg=24)
+cyl('gas_col', 0.048, 0.305, loc=(0,0,0.2675), mat=brushed, seg=24)
+cyl('gas_sleeve', 0.052, 0.12, loc=(0,0,0.175), mat=brushed, seg=24)
+tor('gas_collar', 0.055, 0.008, loc=(0,0,0.115), mat=brushed, seg=24)
 
-# seat frame plate: 0.56 x 0.54 x 0.035, top at 0.47
-box('seat_frame', 0.56, 0.54, 0.035, loc=(0,0,0.4525), mat=steel, bevel=0.01)
-# seat pad: 0.52 x 0.50 x 0.09, sitting surface 0.56
+# seat frame plate
+box('seat_frame', 0.56, 0.54, 0.035, loc=(0,0,0.4525), mat=frame_mat, bevel=0.01)
+# seat pad
 box('seat_pad', 0.52, 0.50, 0.09, loc=(0,0,0.515), mat=leather, bevel=0.03, subdiv=1)
 
-# back frame: two uprights 0.66 tall, reclined 8 deg
+# back frame
 for x in (-0.25, 0.25):
-    tube(f'back_upright_{x}', (x, -0.27, 0.47), (x*1.05, -0.27-0.1, 0.47+0.66), r=0.02, mat=steel)
-# cross bars
-tube('back_cross_mid', (-0.25, -0.29, 0.75), (0.25, -0.30, 0.75), r=0.018, mat=steel)
-tube('back_cross_top', (-0.26, -0.31, 1.05), (0.26, -0.32, 1.05), r=0.018, mat=steel)
-tube('back_lumbar', (-0.24, -0.26, 0.62), (0.24, -0.27, 0.62), r=0.016, mat=steel)
+    tube(f'back_upright_{x}', (x, -0.27, 0.47), (x*1.05, -0.27-0.1, 0.47+0.66), r=0.02, mat=frame_mat)
+tube('back_cross_mid', (-0.25, -0.29, 0.75), (0.25, -0.30, 0.75), r=0.018, mat=frame_mat)
+tube('back_cross_top', (-0.26, -0.31, 1.05), (0.26, -0.32, 1.05), r=0.018, mat=frame_mat)
+tube('back_lumbar', (-0.24, -0.26, 0.62), (0.24, -0.27, 0.62), r=0.016, mat=frame_mat)
 
-# back pad: 0.50 x 0.56 x 0.09, centred, top ~1.10
+# back pad
 box('back_pad', 0.50, 0.09, 0.56, loc=(0, -0.30, 0.82), mat=leather, bevel=0.03, subdiv=1, rot=(math.radians(8),0,0))
 
-# headrest: 0.30 x 0.18 x 0.10 on two arms, top ~1.32
+# headrest
 for x in (-0.12, 0.12):
-    tube(f'head_arm_{x}', (x, -0.32, 1.08), (x, -0.30, 1.27), r=0.016, mat=steel)
+    tube(f'head_arm_{x}', (x, -0.32, 1.08), (x, -0.30, 1.27), r=0.016, mat=frame_mat)
 box('headrest', 0.30, 0.10, 0.18, loc=(0, -0.28, 1.27), mat=leather, bevel=0.04, subdiv=1)
-# clamp assembly behind headrest
-box('head_clamp', 0.28, 0.06, 0.16, loc=(0, -0.36, 1.27), mat=steel, bevel=0.02)
-for x in (-0.10, 0.10):
-    tube(f'clamp_arm_{x}', (x, -0.32, 1.27), (x, -0.22, 1.27), r=0.012, mat=steel)
-    sph(f'clamp_pad_{x}', 0.02, loc=(x, -0.20, 1.27), mat=rubber, seg=10)
 
-# armrests at z=0.78
+# head clamp: jaws, arms, screw boss, knob
+for side, x in (('left', -0.14), ('right', 0.14)):
+    box(f'jaw_{side}', 0.04, 0.07, 0.08, loc=(x, -0.22, 1.27), mat=frame_mat, bevel=0.01)
+    box(f'jaw_pad_{side}', 0.035, 0.02, 0.06, loc=(x, -0.19, 1.27), mat=leather, bevel=0.01)
+    tube(f'clamp_arm_{side}', (x, -0.22, 1.27), (x*0.5, -0.32, 1.27), r=0.015, mat=frame_mat, seg=10)
+cyl('clamp_screw', 0.015, 0.08, loc=(0, -0.28, 1.27), rot=(0, math.radians(90), 0), mat=brushed, seg=12)
+sph('clamp_knob', 0.012, loc=(0, -0.24, 1.27), mat=brushed, seg=12)
+# keep a named head_clamp box for legacy targets
+box('head_clamp', 0.28, 0.06, 0.16, loc=(0, -0.36, 1.27), mat=frame_mat, bevel=0.02)
+
+# armrests
 for side in (-1, 1):
     x = side*0.30
-    tube(f'arm_{side}', (x, -0.2, 0.47), (x, 0.2, 0.78), r=0.02, mat=steel)
+    tube(f'arm_{side}', (x, -0.2, 0.47), (x, 0.2, 0.78), r=0.02, mat=frame_mat)
     box(f'arm_pad_{side}', 0.05, 0.26, 0.09, loc=(x, 0, 0.78), mat=leather, bevel=0.02)
-    tube(f'arm_support_{side}', (x, 0, 0.47), (x, 0, 0.78), r=0.018, mat=steel)
+    tube(f'arm_support_{side}', (x, 0, 0.47), (x, 0, 0.78), r=0.018, mat=frame_mat)
 
-# control panel on right arm (0.20 x 0.15), tilted 30 deg toward sitter
-cp_loc = (0.275, 0.05, 0.78)
-cp = box('control_panel', 0.16, 0.02, 0.15, loc=cp_loc, mat=plastic, bevel=0.01)
+# control panel (own target): panel face tilted 30 deg toward sitter
+cp_cx, cp_cy, cp_cz = 0.275, 0.05, 0.78
+cp = box('control_panel', 0.20, 0.02, 0.15, loc=(cp_cx, cp_cy, cp_cz), mat=plastic, bevel=0.01)
 cp.rotation_euler = (math.radians(30), 0, 0)
-# gauge 60mm
-gauge = cyl('gauge', 0.03, 0.012, loc=(0.275, 0.08, 0.80), rot=(math.radians(30),0,0), mat=steel, seg=32)
-# glass
-cyl('gauge_glass', 0.028, 0.003, loc=(0.275, 0.08, 0.805), rot=(math.radians(30),0,0), mat=glass, seg=32)
-# needle
-needle = box('gauge_needle', 0.002, 0.025, 0.002, loc=(0.275, 0.08, 0.806), mat=steel, bevel=0)
+# gauge 60mm: bezel, glass, needle, tick ring
+tor('gauge_bezel', 0.030, 0.003, loc=(cp_cx, cp_cy+0.02, cp_cz+0.02), rot=(math.radians(30),0,0), mat=brushed, seg=32)
+cyl('gauge', 0.030, 0.010, loc=(cp_cx, cp_cy+0.02, cp_cz+0.02), rot=(math.radians(30),0,0), mat=frame_mat, seg=32)
+cyl('gauge_glass', 0.028, 0.003, loc=(cp_cx, cp_cy+0.025, cp_cz+0.025), rot=(math.radians(30),0,0), mat=glass, seg=32)
+needle = box('gauge_needle', 0.002, 0.024, 0.002, loc=(cp_cx, cp_cy+0.025, cp_cz+0.026), mat=brushed, bevel=0)
 needle.rotation_euler = (math.radians(30), 0, math.radians(30))
-# tick ring
-tor('gauge_ticks', 0.029, 0.002, loc=(0.275, 0.08, 0.803), rot=(math.radians(30),0,0), mat=steel, seg=24)
-# buttons 18mm
+tor('gauge_ticks', 0.029, 0.0015, loc=(cp_cx, cp_cy+0.022, cp_cz+0.022), rot=(math.radians(30),0,0), mat=brushed, seg=32)
+# buttons 18mm in 2x2
 for i in range(4):
-    b = cyl(f'button_{i}', 0.009, 0.012, loc=(0.25+i*0.02, 0.02, 0.76), rot=(math.radians(30),0,0), mat=rubber, seg=16)
-    sph(f'button_cap_{i}', 0.008, loc=(0.25+i*0.02, 0.02, 0.765), mat=plastic, seg=12)
-# switches
+    bx = cp_cx - 0.06 + (i%2)*0.04
+    by = cp_cy - 0.02 + (i//2)*0.04
+    bz = cp_cz - 0.02
+    b = cyl(f'button_{i}', 0.009, 0.010, loc=(bx, by, bz), rot=(math.radians(30),0,0), mat=rubber, seg=16)
+    sph(f'button_cap_{i}', 0.008, loc=(bx, by+0.003, bz+0.003), mat=plastic, seg=12)
+# switches with levers
 for i in range(2):
-    box(f'switch_{i}', 0.012, 0.018, 0.01, loc=(0.25+i*0.04, 0.06, 0.76), mat=plastic, bevel=0.002)
+    sx = cp_cx - 0.02 + i*0.06
+    sy = cp_cy + 0.01
+    sz = cp_cz - 0.04
+    box(f'switch_{i}', 0.012, 0.018, 0.01, loc=(sx, sy, sz), mat=plastic, bevel=0.002, rot=(math.radians(30),0,0))
+    tube(f'switch_lever_{i}', (sx, sy, sz), (sx, sy+0.015, sz+0.02), r=0.003, mat=brushed, seg=8)
 # readout
-box('readout', 0.06, 0.003, 0.025, loc=(0.275, 0.06, 0.75), mat=glow, bevel=0.002)
+box('readout', 0.06, 0.003, 0.025, loc=(cp_cx, cp_cy, cp_cz-0.05), mat=glow, bevel=0.002, rot=(math.radians(30),0,0))
 
-# serum rack at back of headrest
+# serum rack behind headrest
 rack_z = 1.0
 for i in range(3):
     x = -0.18 + i*0.18
-    # vial
     cyl(f'vial_{i}', 0.019, 0.24, loc=(x, -0.34, rack_z), mat=glass, seg=24)
-    cyl(f'vial_liq_{i}', 0.017, 0.14, loc=(x, -0.34, rack_z-0.05), mat=serum, seg=24)
-    # label band
-    cyl(f'vial_label_{i}', 0.020, 0.06, loc=(x, -0.34, rack_z), mat=leather, seg=24)
-    # cap
-    cyl(f'vial_cap_{i}', 0.021, 0.012, loc=(x, -0.34, rack_z+0.12), mat=brass, seg=24)
-    tor(f'vial_knurl_{i}', 0.022, 0.004, loc=(x, -0.34, rack_z+0.115), mat=steel, seg=24)
+    cyl(f'vial_liq_{i}', 0.017, 0.12, loc=(x, -0.34, rack_z-0.06), mat=serum, seg=24)
+    cyl(f'vial_label_{i}', 0.020, 0.06, loc=(x, -0.34, rack_z), mat=webbing, seg=24)
+    cyl(f'vial_cap_{i}', 0.021, 0.012, loc=(x, -0.34, rack_z+0.12), mat=cap_mat, seg=24)
+    tor(f'vial_knurl_{i}', 0.022, 0.004, loc=(x, -0.34, rack_z+0.115), mat=brushed, seg=24)
     cyl(f'vial_septum_{i}', 0.017, 0.004, loc=(x, -0.34, rack_z+0.124), mat=rubber, seg=16)
-    # needle line to head clamp
-    tube(f'needle_{i}', (x, -0.34, rack_z+0.13), (x*0.3, -0.22, 1.27), r=0.003, mat=steel)
-# rack frame
-box('serum_rack', 0.46, 0.04, 0.46, loc=(0, -0.36, rack_z), mat=steel, bevel=0.01)
+    tube(f'needle_{i}', (x, -0.34, rack_z+0.13), (x*0.3, -0.22, 1.27), r=0.003, mat=brushed, seg=8)
+box('serum_rack', 0.46, 0.04, 0.46, loc=(0, -0.36, rack_z), mat=frame_mat, bevel=0.01)
 
-# straps: 4 x 45mm, two across seat, two across back
+# straps: 45mm wide, 8mm thick, on pad with slight sag, real buckle
+def buckle(name_prefix, loc, rot=(0,0,0)):
+    x,y,z = loc
+    box(f'{name_prefix}_frame', 0.05, 0.012, 0.04, loc=(x,y,z), mat=brushed, bevel=0.002, rot=rot)
+    box(f'{name_prefix}_bar', 0.05, 0.004, 0.004, loc=(x,y,z), mat=brushed, rot=rot)
+    box(f'{name_prefix}_tongue', 0.03, 0.004, 0.012, loc=(x+0.02, y, z), mat=brushed, bevel=0.001, rot=rot)
+
 for i, y in enumerate((-0.1, 0.1)):
-    box(f'seat_strap_{i}', 0.52, 0.045, 0.004, loc=(0, y, 0.565), mat=leather, bevel=0.002)
-    # buckle
-    box(f'seat_buckle_{i}', 0.06, 0.045, 0.02, loc=(0.22, y, 0.565), mat=steel, bevel=0.003)
+    box(f'seat_strap_{i}', 0.52, 0.045, 0.008, loc=(0, y, 0.565), mat=webbing, bevel=0.002, rot=(math.radians(2),0,0))
+    buckle(f'seat_buckle_{i}', (0.22, y, 0.565), (math.radians(2),0,0))
+    box(f'seat_tongue_{i}', 0.02, 0.004, 0.012, loc=(0.25, y, 0.565), mat=brushed, rot=(math.radians(2),0,0))
 for i, z in enumerate((0.7, 0.9)):
-    box(f'back_strap_{i}', 0.48, 0.004, 0.045, loc=(0, -0.26, z), mat=leather, bevel=0.002, rot=(math.radians(8),0,0))
-    box(f'back_buckle_{i}', 0.06, 0.02, 0.045, loc=(0.2, -0.26, z), mat=steel, bevel=0.003, rot=(math.radians(8),0,0))
+    box(f'back_strap_{i}', 0.48, 0.008, 0.045, loc=(0, -0.26, z), mat=webbing, bevel=0.002, rot=(math.radians(8),0,0))
+    buckle(f'back_buckle_{i}', (0.20, -0.26, z), (math.radians(8),0,0))
+    box(f'back_tongue_{i}', 0.02, 0.004, 0.012, loc=(0.23, -0.26, z), mat=brushed, rot=(math.radians(8),0,0))
 
 # floor plane 6x6
 bpy.ops.mesh.primitive_plane_add(size=6, location=(0,0,0))
 floor = bpy.context.active_object; floor.name='floor'
-fmat = make_material('floor_mat', base=(0.05,0.05,0.055), metallic=0.1, roughness=0.35)
-floor.data.materials.append(fmat)
+floor.data.materials.append(floor_mat)
 
 # ---------------------------------------------------------------- lighting
 def add_light(name, typ, loc, energy, color=(1,1,1)):
@@ -280,20 +291,29 @@ def bbox_of(names):
     mx = Vector((max(p.x for p in pts), max(p.y for p in pts), max(p.z for p in pts)))
     return (mn+mx)/2, mx-mn
 
+def cp_target_names():
+    return set(o.name for o in bpy.context.scene.objects if o.type=='MESH' and (o.name.startswith('control_') or o.name.startswith('gauge') or o.name.startswith('button') or o.name.startswith('switch') or o.name=='readout'))
+
+def serum_target_names():
+    return set(o.name for o in bpy.context.scene.objects if o.type=='MESH' and (o.name.startswith('vial_') or o.name.startswith('needle_') or o.name=='serum_rack'))
+
+def head_target_names():
+    return set(o.name for o in bpy.context.scene.objects if o.type=='MESH' and (o.name.startswith('jaw_') or o.name.startswith('clamp_') or o.name.startswith('head_') or o.name=='headrest' or o.name=='head_clamp'))
+
 TARGETS = {
- 'seat_straps': {'seat_pad'},
- 'head_clamp': {'headrest','head_clamp'},
- 'serum_rig': {'vial_0','vial_1','vial_2'},
- 'control_panel': {'control_panel'},
+ 'seat_straps': {'seat_pad','seat_strap_0','seat_strap_1','seat_buckle_0','seat_buckle_1','seat_tongue_0','seat_tongue_1'},
+ 'head_clamp': None,
+ 'serum_rig': None,
+ 'control_panel': None,
 }
 
 VIEW_DIR = {
  'hero_front': Vector((0.85, 1.0, 0.45)),
- 'seat_straps': Vector((0.5, 0.9, 0.7)),
- 'head_clamp': Vector((0.7, -0.85, 0.25)),
- 'serum_rig': Vector((0.6, -1.0, 0.2)),
- 'control_panel': Vector((0.4, 0.75, 1.0)),
- 'base_wheels': Vector((0.85, 1.0, 0.25)),
+ 'seat_straps': Vector((0.4, 0.8, 0.6)),
+ 'head_clamp': Vector((0.1, 0.9, 0.05)),
+ 'serum_rig': Vector((0.5, -1.0, 0.3)),
+ 'control_panel': Vector((0.3, 0.9, 0.6)),
+ 'base_wheels': Vector((0.85, 0.9, 0.25)),
  'hero_dark': Vector((-0.8, 1.0, 0.35)),
 }
 
@@ -327,7 +347,6 @@ def frame_target(target_names, v):
         bpy.context.view_layer.update()
         if abs(cov-0.75) < 0.002:
             break
-    # centre the projected box by shifting the camera in its image plane
     x0,x1,y0,y1 = project_corners(center,size)
     cx = (x0+x1)/2; cy = (y0+y1)/2
     dist = (cam.location-center).length
@@ -357,6 +376,12 @@ def render_view(v):
     global cam
     if v == 'base_wheels':
         tn = base_mesh_names()
+    elif v == 'head_clamp':
+        tn = head_target_names()
+    elif v == 'serum_rig':
+        tn = serum_target_names()
+    elif v == 'control_panel':
+        tn = cp_target_names()
     elif v in ('hero_front','hero_dark'):
         tn = None
     else:
