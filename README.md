@@ -18,6 +18,7 @@ The story is not about saving the world. It is about two men learning what they 
 ## Documents
 
 - [Game Design Document](docs/gdd.html) — pitch, pillars, core loop, mechanics with rules and numbers, entity profiles, the Agency, level list per part, UI, audio, art, accessibility, tech scope.
+- [Complete Story](docs/story.html) — single-page telling of all six parts in order, every locked line verbatim, no scene summarized away.
 - [Storyline Hub](docs/storyline/index.html) — six-part narrative treatment, one page per part, with a shared nav.
   - [Part I — The First Entity](docs/storyline/part-1.html)
   - [Part II — The Lighthouse Incident](docs/storyline/part-2.html)
@@ -83,6 +84,7 @@ The-Echo/
 └── docs/
     ├── style.css
     ├── gdd.html
+    ├── story.html
     └── storyline/
         ├── index.html
         ├── part-1.html
