@@ -222,7 +222,7 @@ box('panel_housing', 0.20, 0.02, 0.15, loc=(cp_cx, cp_cy, cp_cz), mat=panel_mat,
 box('panel_face', 0.18, 0.002, 0.13, loc=(cp_cx, cp_cy+0.005, cp_cz-0.005), mat=panel_face_mat, bevel=0.002, rot=(math.radians(30),0,0))
 
 # gauge position (back of face)
-gx, gy, gz = cp_cx, cp_cy+0.04, cp_cz+0.03
+gx, gy, gz = cp_cx, cp_cy+0.06, cp_cz+0.03
 # gauge_bezel
 tor('gauge_bezel', 0.030, 0.003, loc=(gx, gy, gz), rot=(math.radians(30),0,0), mat=brushed, seg=48)
 # gauge_dial (white face)
@@ -249,11 +249,11 @@ button_colors = [button_red, button_amber, button_green, button_black]
 button_names = ['button_red','button_amber','button_green','button_black']
 for i in range(4):
     bx = cp_cx - 0.04 + (i%2)*0.08
-    by = cp_cy - 0.10
-    bz = cp_cz - 0.02 + (i//2)*0.06
+    by = cp_cy - 0.12
+    bz = cp_cz - 0.01 + (i//2)*0.06
     b = cyl(button_names[i], 0.009, 0.006, loc=(bx, by+0.003, bz+0.003), rot=(math.radians(30),0,0), mat=button_colors[i], seg=24, bevel=0.004)
     # raise 6mm: move up
-    b.location = (bx, by+0.009, bz+0.009)
+    b.location = (bx, by+0.012, bz+0.012)
 
 # toggles on left edge
 for i in range(2):
@@ -273,7 +273,7 @@ for i in range(2):
 
 # readout: glass box + "118" segments
 readout_objs = []
-rg = box('_readout_glass', 0.08, 0.008, 0.035, loc=(cp_cx, cp_cy-0.10, cp_cz-0.03), mat=glass, bevel=0.002, rot=(math.radians(30),0,0))
+rg = box('_readout_glass', 0.08, 0.008, 0.035, loc=(cp_cx, cp_cy-0.12, cp_cz-0.02), mat=glass, bevel=0.002, rot=(math.radians(30),0,0))
 readout_objs.append(rg)
 # 7-segment digits for "118"
 # segment layout per digit: a(top),b(upper right),c(lower right),d(bottom),e(lower left),f(upper left),g(middle)
@@ -309,7 +309,7 @@ def seg_boxes(cx, cy, cz, rot, digit):
 rot = (math.radians(30),0,0)
 for j, d in enumerate('118'):
     dx = cp_cx - 0.02 + j*0.02
-    segs = seg_boxes(dx, cp_cy-0.098, cp_cz-0.03, rot, d)
+    segs = seg_boxes(dx, cp_cy-0.118, cp_cz-0.02, rot, d)
     readout_objs.extend(segs)
 join_objects(readout_objs, 'readout')
 
