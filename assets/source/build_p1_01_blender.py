@@ -218,9 +218,9 @@ cyl('gauge_glass', 0.028, 0.002, loc=(gx, gy+0.008, gz+0.008), rot=(math.radians
 # buttons 18mm 2x2 in front of gauge
 button_colors = [button_red, button_amber, button_green, button_black]
 for i in range(4):
-    bx = cp_cx - 0.03 + (i%2)*0.06
-    by = cp_cy - 0.08
-    bz = cp_cz - 0.01 + (i//2)*0.04
+    bx = cp_cx - 0.04 + (i%2)*0.08
+    by = cp_cy - 0.10
+    bz = cp_cz - 0.02 + (i//2)*0.06
     b = cyl(f'button_{i}', 0.009, 0.014, loc=(bx, by, bz), rot=(math.radians(30),0,0), mat=rubber, seg=24)
     cap = cyl(f'button_cap_{i}', 0.009, 0.030, loc=(bx, by+0.015, bz+0.015), rot=(math.radians(30),0,0), mat=button_colors[i], seg=24)
     # chamfer via bevel not applied to cyl; add a small torus ring
@@ -234,11 +234,11 @@ for i in range(2):
     lever.rotation_euler = (math.radians(20),0,0)
     sph(f'toggle_ball_{i}', 0.004, loc=(tx-0.01, ty+0.018, tz+0.03), mat=brushed, seg=12)
 # readout 0.06 x 0.03 under gauge
-box('readout', 0.08, 0.008, 0.035, loc=(cp_cx, cp_cy-0.08, cp_cz-0.03), mat=glass, bevel=0.002, rot=(math.radians(30),0,0))
+box('readout', 0.08, 0.008, 0.035, loc=(cp_cx, cp_cy-0.10, cp_cz-0.03), mat=glass, bevel=0.002, rot=(math.radians(30),0,0))
 # digits "118" as emissive amber boxes
 for j, digit in enumerate('118'):
     dx = cp_cx - 0.02 + j*0.02
-    box(f'readout_digit_{j}', 0.009, 0.005, 0.025, loc=(dx, cp_cy-0.078, cp_cz-0.03), mat=glow_amber, bevel=0.001, rot=(math.radians(30),0,0))
+    box(f'readout_digit_{j}', 0.009, 0.005, 0.025, loc=(dx, cp_cy-0.098, cp_cz-0.03), mat=glow_amber, bevel=0.001, rot=(math.radians(30),0,0))
 
 # serum rack behind headrest, 0.06 clear of back panel
 rack_y = -0.285
