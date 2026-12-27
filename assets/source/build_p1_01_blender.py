@@ -281,27 +281,61 @@ def bbox_of(names):
     return (mn+mx)/2, mx-mn
 
 TARGETS = {
- 'hero_front': None,          # whole chair
  'seat_straps': {'seat_pad'},
  'head_clamp': {'headrest','head_clamp'},
  'serum_rig': {'vial_0','vial_1','vial_2'},
  'control_panel': {'control_panel'},
- 'base_wheels': {'castor_0_plate'},
- 'hero_dark': None,
 }
 
-def frame_target(target_names):
+VIEW_DIR = {
+ 'hero_front': Vector((0.85, 1.0, 0.45)),
+ 'seat_straps': Vector((0.5, 0.9, 0.7)),
+ 'head_clamp': Vector((0.7, -0.85, 0.25)),
+ 'serum_rig': Vector((0.6, -1.0, 0.2)),
+ 'control_panel': Vector((0.4, 0.75, 1.0)),
+ 'base_wheels': Vector((0.85, 1.0, 0.25)),
+ 'hero_dark': Vector((-0.8, 1.0, 0.35)),
+}
+
+def base_mesh_names():
+    return set(o.name for o in bpy.context.scene.objects if o.type=='MESH' and (o.name.startswith('leg_') or o.name.startswith('castor_') or o.name.startswith('gas_')))
+
+def project_corners(center, size):
+    from bpy_extras.object_utils import world_to_camera_view
+    mn = center - size/2; mx = center + size/2
+    corners = [Vector((x,y,z)) for x in (mn.x,mx.x) for y in (mn.y,mx.y) for z in (mn.z,mx.z)]
+    xs=[]; ys=[]
+    for c in corners:
+        co = world_to_camera_view(bpy.context.scene, cam, c)
+        xs.append(co.x); ys.append(co.y)
+    return min(xs),max(xs),min(ys),max(ys)
+
+def frame_target(target_names, v):
     center, size = bbox_of(target_names)
-    # size is (dx,dy,dz) vector; r = half diagonal
     r = size.length/2
-    vd = (1,0.7,1)
-    if target_names and 'control_panel' in target_names:
-        vd = (0,0,1)
-    if target_names and 'base_wheels' in (target_names or set()) or (target_names and 'castor_0_plate' in target_names):
-        vd = (1,0.8,1)
-    d = Vector(vd).normalized()
-    dist = 1.35*r/math.sin(math.radians(16))
-    cam.location = center + d*dist
+    d = VIEW_DIR[v].normalized()
+    cam.location = center + d*1.0
+    cam.rotation_euler = (center - cam.location).to_track_quat('-Z','Y').to_euler()
+    bpy.context.view_layer.update()
+    for _ in range(30):
+        x0,x1,y0,y1 = project_corners(center,size)
+        cov = max(x1-x0, y1-y0)
+        if cov <= 0: break
+        factor = cov/0.75
+        cam.location = center + (cam.location-center)*factor
+        cam.rotation_euler = (center - cam.location).to_track_quat('-Z','Y').to_euler()
+        bpy.context.view_layer.update()
+        if abs(cov-0.75) < 0.002:
+            break
+    # centre the projected box by shifting the camera in its image plane
+    x0,x1,y0,y1 = project_corners(center,size)
+    cx = (x0+x1)/2; cy = (y0+y1)/2
+    dist = (cam.location-center).length
+    half_w = dist*math.tan(math.radians(16))
+    half_h = half_w/1.6
+    right = cam.matrix_world.to_3x3() @ Vector((1,0,0))
+    up = cam.matrix_world.to_3x3() @ Vector((0,0,1))
+    cam.location = cam.location + right*(cx-0.5)*2*half_w*0.5 + up*(cy-0.5)*2*half_h*0.5
     cam.rotation_euler = (center - cam.location).to_track_quat('-Z','Y').to_euler()
     bpy.context.view_layer.update()
     return center, r, size
@@ -309,7 +343,7 @@ def frame_target(target_names):
 def render_to(path, center, r):
     bpy.context.scene.render.filepath = path
     bpy.ops.render.render(write_still=True)
-    print(f"RENDERED {path} center={center} r={r}")
+    print(f"RENDERED {path}")
 
 os.makedirs(PREV, exist_ok=True)
 
@@ -321,16 +355,15 @@ if '--view' in sys.argv:
 
 def render_view(v):
     global cam
-    if v in ('hero_front','hero_dark'):
+    if v == 'base_wheels':
+        tn = base_mesh_names()
+    elif v in ('hero_front','hero_dark'):
         tn = None
     else:
         tn = TARGETS[v]
-    # hero views frame whole chair
-    if v in ('hero_front','hero_dark'):
-        allnames = set(o.name for o in chair_meshes())
-        center,r,size = frame_target(allnames)
-    else:
-        center,r,size = frame_target(tn)
+    if tn is None:
+        tn = set(o.name for o in chair_meshes())
+    center,r,size = frame_target(tn, v)
     if v == 'hero_dark':
         world.node_tree.nodes['Background'].inputs['Color'].default_value = (0.02,0.02,0.025,1)
         world.node_tree.nodes['Background'].inputs['Strength'].default_value = 0.15
@@ -339,10 +372,13 @@ def render_view(v):
         world.node_tree.nodes['Background'].inputs['Color'].default_value = (0.04,0.04,0.05,1)
         world.node_tree.nodes['Background'].inputs['Strength'].default_value = 0.8
         key.data.energy = 800; fill.data.energy = 350; rim.data.energy = 500
+    x0,x1,y0,y1 = project_corners(center, size)
+    cov_x = x1-x0; cov_y = y1-y0
+    print('VIEW', v, 'cov_x', round(cov_x,3), 'cov_y', round(cov_y,3), 'longest', round(max(cov_x,cov_y),3), 'center_ndc', (round((x0+x1)/2,3),round((y0+y1)/2,3)))
     out = os.path.join(PREV, name_map[v])
+    if '--norender' in sys.argv:
+        return
     render_to(out, center, r)
-    # restore lights
-    key.data.energy = 800; fill.data.energy = 350; rim.data.energy = 500
 
 if view:
     render_view(view)
