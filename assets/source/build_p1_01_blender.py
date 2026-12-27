@@ -186,29 +186,30 @@ for side in (-1, 1):
     x = side*0.30
     tube(f'arm_{side}', (x, -0.2, 0.47), (x, 0.2, 0.78), r=0.02, mat=steel)
     box(f'arm_pad_{side}', 0.05, 0.26, 0.09, loc=(x, 0, 0.78), mat=leather, bevel=0.02)
+    tube(f'arm_support_{side}', (x, 0, 0.47), (x, 0, 0.78), r=0.018, mat=steel)
 
 # control panel on right arm (0.20 x 0.15), tilted 30 deg toward sitter
-cp_loc = (0.30, 0.05, 0.78)
-cp = box('control_panel', 0.20, 0.02, 0.15, loc=cp_loc, mat=plastic, bevel=0.01)
+cp_loc = (0.275, 0.05, 0.78)
+cp = box('control_panel', 0.16, 0.02, 0.15, loc=cp_loc, mat=plastic, bevel=0.01)
 cp.rotation_euler = (math.radians(30), 0, 0)
 # gauge 60mm
-gauge = cyl('gauge', 0.03, 0.012, loc=(0.30, 0.08, 0.80), rot=(math.radians(30),0,0), mat=steel, seg=32)
+gauge = cyl('gauge', 0.03, 0.012, loc=(0.275, 0.08, 0.80), rot=(math.radians(30),0,0), mat=steel, seg=32)
 # glass
-cyl('gauge_glass', 0.028, 0.003, loc=(0.30, 0.08, 0.805), rot=(math.radians(30),0,0), mat=glass, seg=32)
+cyl('gauge_glass', 0.028, 0.003, loc=(0.275, 0.08, 0.805), rot=(math.radians(30),0,0), mat=glass, seg=32)
 # needle
-needle = box('gauge_needle', 0.002, 0.025, 0.002, loc=(0.30, 0.08, 0.806), mat=steel, bevel=0)
+needle = box('gauge_needle', 0.002, 0.025, 0.002, loc=(0.275, 0.08, 0.806), mat=steel, bevel=0)
 needle.rotation_euler = (math.radians(30), 0, math.radians(30))
 # tick ring
-tor('gauge_ticks', 0.029, 0.002, loc=(0.30, 0.08, 0.803), rot=(math.radians(30),0,0), mat=steel, seg=24)
+tor('gauge_ticks', 0.029, 0.002, loc=(0.275, 0.08, 0.803), rot=(math.radians(30),0,0), mat=steel, seg=24)
 # buttons 18mm
 for i in range(4):
-    b = cyl(f'button_{i}', 0.009, 0.012, loc=(0.27+i*0.02, 0.02, 0.76), rot=(math.radians(30),0,0), mat=rubber, seg=16)
-    sph(f'button_cap_{i}', 0.008, loc=(0.27+i*0.02, 0.02, 0.765), mat=plastic, seg=12)
+    b = cyl(f'button_{i}', 0.009, 0.012, loc=(0.25+i*0.02, 0.02, 0.76), rot=(math.radians(30),0,0), mat=rubber, seg=16)
+    sph(f'button_cap_{i}', 0.008, loc=(0.25+i*0.02, 0.02, 0.765), mat=plastic, seg=12)
 # switches
 for i in range(2):
-    box(f'switch_{i}', 0.012, 0.018, 0.01, loc=(0.27+i*0.04, 0.06, 0.76), mat=plastic, bevel=0.002)
+    box(f'switch_{i}', 0.012, 0.018, 0.01, loc=(0.25+i*0.04, 0.06, 0.76), mat=plastic, bevel=0.002)
 # readout
-box('readout', 0.06, 0.003, 0.025, loc=(0.30, 0.06, 0.75), mat=glow, bevel=0.002)
+box('readout', 0.06, 0.003, 0.025, loc=(0.275, 0.06, 0.75), mat=glow, bevel=0.002)
 
 # serum rack at back of headrest
 rack_z = 1.0
