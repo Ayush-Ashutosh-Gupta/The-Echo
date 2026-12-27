@@ -1,0 +1,23 @@
+{
+  "id": "P1-01",
+  "name": "Agency serum injection chair and restraint rig",
+  "part": "Part I",
+  "priority": "Hero",
+  "units": "meters",
+  "origin": "center bottom (floor)",
+  "up_axis": "Y",
+  "textures": [
+    "concrete_color.png",
+    "concrete_normal.png",
+    "glass_color.png",
+    "label_color.png",
+    "leather_color.png",
+    "leather_normal.png",
+    "rubber_color.png",
+    "serum_color.png",
+    "steel_color.png",
+    "steel_normal.png"
+  ],
+  "file": "assets/models/part-1/p1-01-serum-chair.glb",
+  "version": "v2 enhanced"
+}
