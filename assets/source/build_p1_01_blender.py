@@ -222,7 +222,7 @@ for i in range(4):
     by = cp_cy - 0.06
     bz = cp_cz - 0.02 + (i//2)*0.04
     b = cyl(f'button_{i}', 0.009, 0.014, loc=(bx, by, bz), rot=(math.radians(30),0,0), mat=rubber, seg=24)
-    cap = cyl(f'button_cap_{i}', 0.009, 0.018, loc=(bx, by+0.009, bz+0.009), rot=(math.radians(30),0,0), mat=button_colors[i], seg=24)
+    cap = cyl(f'button_cap_{i}', 0.009, 0.030, loc=(bx, by+0.015, bz+0.015), rot=(math.radians(30),0,0), mat=button_colors[i], seg=24)
     # chamfer via bevel not applied to cyl; add a small torus ring
     tor(f'button_chamfer_{i}', 0.008, 0.0015, loc=(bx, by+0.003, bz+0.003), rot=(math.radians(30),0,0), mat=button_colors[i], seg=24)
 # toggles on left edge: threaded collar, lever tilted 20 deg, ball tip
