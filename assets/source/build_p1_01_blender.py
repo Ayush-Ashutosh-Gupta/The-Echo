@@ -333,7 +333,7 @@ VIEW_DIR = {
  'seat_straps': Vector((0.4, 0.8, 0.6)),
  'head_clamp': Vector((0.1, 0.9, 0.05)),
  'serum_rig': Vector((0.3, -0.9, 0.4)),
- 'control_panel': Vector((0.35, 0.90, 0.65)),
+ 'control_panel': Vector((0.45, 0.80, 0.70)),
  'base_wheels': Vector((0.85, 0.9, 0.25)),
  'hero_dark': Vector((-0.8, 1.0, 0.35)),
 }
