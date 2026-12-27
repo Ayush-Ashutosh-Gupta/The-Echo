@@ -120,7 +120,7 @@ brushed = make_material('brushed', base=(0.55,0.57,0.60), metallic=1.0, roughnes
 panel_mat = make_material('panel_mat', base=(0.06,0.06,0.07), metallic=0.7, roughness=0.45, normal_scale=0.06, normal_tex_scale=900)
 leg_mat = make_material('leg_mat', base=(0.04,0.04,0.04), metallic=0.4, roughness=0.55)
 rubber = make_material('rubber', base=(0.03,0.03,0.03), metallic=0.0, roughness=0.6)
-glass = make_material('glass', base=(0.85,0.92,0.95), metallic=0.0, roughness=0.05, transmission=0.95, ior=1.45)
+glass = make_material('glass', base=(0.75,0.85,0.95), metallic=0.0, roughness=0.05, transmission=0.85, ior=1.45)
 serum = make_material('serum', base=(0.05,0.35,0.25), metallic=0.0, roughness=0.15, transmission=0.4, ior=1.33, emission=0.4)
 plastic = make_material('plastic', base=(0.12,0.12,0.13), metallic=0.0, roughness=0.5)
 cap_mat = make_material('cap_mat', base=(0.35,0.06,0.06), metallic=0.8, roughness=0.35)
@@ -255,8 +255,8 @@ for i in range(3):
     cyl(f'vial_cap_{i}', 0.021, 0.012, loc=(x, rack_y, rack_z+0.12), mat=cap_mat, seg=32)
     tor(f'vial_knurl_{i}', 0.022, 0.004, loc=(x, rack_y, rack_z+0.115), mat=brushed, seg=32)
     cyl(f'vial_septum_{i}', 0.017, 0.004, loc=(x, rack_y, rack_z+0.124), mat=rubber, seg=16)
-    tube(f'needle_{i}', (x, rack_y, rack_z+0.13), (x*0.3, -0.22, 1.27), r=0.003, mat=brushed, seg=8)
-box('serum_rack', 0.46, 0.04, 0.46, loc=(0, rack_y, rack_z), mat=frame_mat, bevel=0.01)
+    tube(f'needle_{i}', (x, rack_y, rack_z+0.13), (x*0.3, -0.22, 1.27), r=0.005, mat=brushed, seg=8)
+box('serum_rack', 0.46, 0.04, 0.46, loc=(0, rack_y, rack_z), mat=brushed, bevel=0.01)
 
 # straps
 def buckle(name_prefix, loc, rot=(0,0,0)):
