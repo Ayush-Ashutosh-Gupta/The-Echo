@@ -124,15 +124,15 @@ glass = make_material('glass', base=(0.75,0.85,0.95), metallic=0.0, roughness=0.
 serum = make_material('serum', base=(0.05,0.35,0.25), metallic=0.0, roughness=0.15, transmission=0.4, ior=1.33, emission=0.4)
 plastic = make_material('plastic', base=(0.12,0.12,0.13), metallic=0.0, roughness=0.5)
 cap_mat = make_material('cap_mat', base=(0.35,0.06,0.06), metallic=0.8, roughness=0.35)
-glow_amber = make_material('glow_amber', base=(0.9,0.6,0.1), metallic=0.0, roughness=0.2, emission=5.0)
+glow_amber = make_material('glow_amber', base=(0.9,0.6,0.1), metallic=0.0, roughness=0.2, emission=10.0)
 webbing = make_material('webbing', base=(0.06,0.05,0.04), metallic=0.0, roughness=0.7, normal_scale=0.2, normal_tex_scale=600)
 floor_mat = make_material('floor_mat', base=(0.05,0.05,0.055), metallic=0.1, roughness=0.35)
 dial_white = make_material('dial_white', base=(0.92,0.92,0.90), metallic=0.0, roughness=0.3)
 tick_black = make_material('tick_black', base=(0.05,0.05,0.05), metallic=0.0, roughness=0.4)
-button_red = make_material('button_red', base=(0.6,0.1,0.1), metallic=0.3, roughness=0.35)
-button_amber = make_material('button_amber', base=(0.7,0.5,0.1), metallic=0.3, roughness=0.35)
-button_green = make_material('button_green', base=(0.1,0.5,0.15), metallic=0.3, roughness=0.35)
-button_black = make_material('button_black', base=(0.05,0.05,0.05), metallic=0.4, roughness=0.35)
+button_red = make_material('button_red', base=(0.6,0.1,0.1), metallic=0.3, roughness=0.35, emission=1.5)
+button_amber = make_material('button_amber', base=(0.7,0.5,0.1), metallic=0.3, roughness=0.35, emission=1.5)
+button_green = make_material('button_green', base=(0.1,0.5,0.15), metallic=0.3, roughness=0.35, emission=1.5)
+button_black = make_material('button_black', base=(0.05,0.05,0.05), metallic=0.4, roughness=0.35, emission=0.5)
 
 # ---------------------------------------------------------------- geometry
 NLEGS = 5
@@ -222,7 +222,7 @@ for i in range(4):
     by = cp_cy - 0.05
     bz = cp_cz - 0.01 + (i//2)*0.04
     b = cyl(f'button_{i}', 0.009, 0.014, loc=(bx, by, bz), rot=(math.radians(30),0,0), mat=rubber, seg=24)
-    cap = cyl(f'button_cap_{i}', 0.008, 0.006, loc=(bx, by+0.005, bz+0.005), rot=(math.radians(30),0,0), mat=button_colors[i], seg=24)
+    cap = cyl(f'button_cap_{i}', 0.009, 0.012, loc=(bx, by+0.006, bz+0.006), rot=(math.radians(30),0,0), mat=button_colors[i], seg=24)
     # chamfer via bevel not applied to cyl; add a small torus ring
     tor(f'button_chamfer_{i}', 0.008, 0.0015, loc=(bx, by+0.003, bz+0.003), rot=(math.radians(30),0,0), mat=button_colors[i], seg=24)
 # toggles on left edge: threaded collar, lever tilted 20 deg, ball tip
