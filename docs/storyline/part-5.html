@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>The Echo — Part 5: The Man Left Behind</title>
 <link rel="stylesheet" href="../style.css">
+<script>document.documentElement.classList.add('js');</script>
 </head>
 <body>
 <div class="progress" id="progress"></div>
@@ -14,8 +15,10 @@
 <div class="wrap">
   <div class="stamp">PART V // CLASSIFIED</div>
 
-  <div class="agency-header">Oganesson Studios — Storyline</div>
-  <h1>Part V<span class="sub">The Man Left Behind</span></h1>
+  <header class="cover">
+    <div class="agency-header">Oganesson Studios — Storyline</div>
+    <h1>Part V<span class="sub">The Man Left Behind</span></h1>
+  </header>
 
   <nav class="nav">
     <a href="index.html">Hub</a>
@@ -117,6 +120,19 @@
     }
     window.addEventListener('scroll',update,{passive:true});
     update();
+  })();
+</script>
+<script>
+  (function(){
+    if(!('IntersectionObserver' in window)) return;
+    var wrap=document.querySelector('.wrap');
+    if(!wrap) return;
+    var els=Array.prototype.slice.call(wrap.children);
+    els.forEach(function(el,i){ el.classList.add('reveal'); el.style.transitionDelay=(Math.min(i,8)*0.05)+'s'; });
+    var io=new IntersectionObserver(function(entries){
+      entries.forEach(function(e){ if(e.isIntersecting){ e.target.classList.add('in'); io.unobserve(e.target);} });
+    },{threshold:0.08, rootMargin:'0px 0px -40px 0px'});
+    els.forEach(function(el){ io.observe(el); });
   })();
 </script>
 </body>
