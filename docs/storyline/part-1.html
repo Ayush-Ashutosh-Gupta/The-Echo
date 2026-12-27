@@ -7,6 +7,7 @@
 <link rel="stylesheet" href="../style.css">
 </head>
 <body>
+<div class="progress" id="progress"></div>
 <div class="vignette"></div>
 <div class="scanlines"></div>
 <div class="fog"></div>
@@ -120,5 +121,19 @@
     <a href="part-2.html">Next: Part II — The Lighthouse Incident →</a>
   </div>
 </div>
+<script>
+  (function(){
+    var bar=document.getElementById('progress');
+    if(!bar) return;
+    function update(){
+      var h=document.documentElement;
+      var scrolled=h.scrollTop||document.body.scrollTop;
+      var total=(h.scrollHeight-h.clientHeight)||1;
+      bar.style.width=(scrolled/total*100)+'%';
+    }
+    window.addEventListener('scroll',update,{passive:true});
+    update();
+  })();
+</script>
 </body>
 </html>

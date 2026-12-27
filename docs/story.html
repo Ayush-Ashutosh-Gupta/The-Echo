@@ -507,6 +507,7 @@
 <script>
   (function(){
     var bar=document.getElementById('progress');
+    if(!bar) return;
     function update(){
       var h=document.documentElement;
       var scrolled=h.scrollTop||document.body.scrollTop;
