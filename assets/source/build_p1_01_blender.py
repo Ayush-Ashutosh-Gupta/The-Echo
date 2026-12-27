@@ -127,7 +127,7 @@ glow = make_material('glow', base=(0.3,0.9,0.85), metallic=0.0, roughness=0.2, e
 # ---------------------------------------------------------------- geometry (metres)
 # base legs: 5, 0.44 long, radius 0.024, z=0.115, radial 72 deg
 NLEGS = 5
-LEGR = 0.44
+LEGR = 0.35
 for i in range(NLEGS):
     ang = i * (2*math.pi/NLEGS)
     x = LEGR*math.cos(ang); y = LEGR*math.sin(ang)
