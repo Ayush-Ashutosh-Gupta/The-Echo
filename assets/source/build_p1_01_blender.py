@@ -131,7 +131,7 @@ bpy.context.scene.render.resolution_y = 1000
 bpy.context.scene.render.image_settings.file_format = 'PNG'
 
 # materials
-leather = make_material('leather', base=(0.30,0.01,0.005), metallic=0.0, roughness=0.5, normal_scale=0.15, normal_tex_scale=1200, sheen=0.15)
+leather = make_material('leather', base=(0.30,0.01,0.005), metallic=0.0, roughness=0.7, normal_scale=0.15, normal_tex_scale=1200, sheen=0.0)
 frame_mat = make_material('frame_mat', base=(0.015,0.015,0.015), metallic=0.3, roughness=0.6, normal_scale=0.03, normal_tex_scale=900)
 brushed = make_material('brushed', base=(0.55,0.57,0.60), metallic=1.0, roughness=0.3, aniso=0.6, normal_scale=0.03, normal_tex_scale=1200)
 panel_mat = make_material('panel_mat', base=(0.05,0.05,0.06), metallic=0.7, roughness=0.45, normal_scale=0.06, normal_tex_scale=900)
@@ -390,10 +390,10 @@ def add_light(name, typ, loc, energy, color=(1,1,1)):
     data.energy = energy; data.color = color
     obj = bpy.data.objects.new(name, data); bpy.context.collection.objects.link(obj)
     obj.location = loc; return obj
-key = add_light('key', 'AREA', (2.5,2.0,2.0), 200, (1.0,0.9,0.8)); key.data.size = 1.2
-fill = add_light('fill', 'AREA', (-2.0,1.0,1.5), 15, (1.0,0.9,0.8)); fill.data.size = 1.5
-rim = add_light('rim', 'AREA', (0,2.5,-2.0), 100, (1.0,0.9,0.8)); rim.data.size = 0.8
-rim2 = add_light('rim2', 'AREA', (0,-2.5,1.5), 150, (1.0,0.9,0.8)); rim2.data.size = 1.0
+key = add_light('key', 'AREA', (2.5,2.0,2.0), 100, (1.0,0.9,0.8)); key.data.size = 1.2
+fill = add_light('fill', 'AREA', (-2.0,1.0,1.5), 5, (1.0,0.9,0.8)); fill.data.size = 1.5
+rim = add_light('rim', 'AREA', (0,2.5,-2.0), 50, (1.0,0.9,0.8)); rim.data.size = 0.8
+rim2 = add_light('rim2', 'AREA', (0,-2.5,1.5), 75, (1.0,0.9,0.8)); rim2.data.size = 1.0
 
 world = bpy.context.scene.world; world.use_nodes = True
 wn = world.node_tree
