@@ -390,17 +390,17 @@ def add_light(name, typ, loc, energy, color=(1,1,1)):
     data.energy = energy; data.color = color
     obj = bpy.data.objects.new(name, data); bpy.context.collection.objects.link(obj)
     obj.location = loc; return obj
-key = add_light('key', 'AREA', (2.5,2.0,2.0), 450, (1.0,0.95,0.9)); key.data.size = 1.2
-fill = add_light('fill', 'AREA', (-2.0,1.0,1.5), 30, (1,1,1)); fill.data.size = 1.5
-rim = add_light('rim', 'AREA', (0,2.5,-2.0), 200, (1,1,1)); rim.data.size = 0.8
-rim2 = add_light('rim2', 'AREA', (0,-2.5,1.5), 300, (1,1,1)); rim2.data.size = 1.0
+key = add_light('key', 'AREA', (2.5,2.0,2.0), 200, (1.0,0.9,0.8)); key.data.size = 1.2
+fill = add_light('fill', 'AREA', (-2.0,1.0,1.5), 15, (1.0,0.9,0.8)); fill.data.size = 1.5
+rim = add_light('rim', 'AREA', (0,2.5,-2.0), 100, (1.0,0.9,0.8)); rim.data.size = 0.8
+rim2 = add_light('rim2', 'AREA', (0,-2.5,1.5), 150, (1.0,0.9,0.8)); rim2.data.size = 1.0
 
 world = bpy.context.scene.world; world.use_nodes = True
 wn = world.node_tree
 for n in list(wn.nodes): wn.nodes.remove(n)
 bg = wn.nodes.new('ShaderNodeBackground'); outw = wn.nodes.new('ShaderNodeOutputWorld')
-bg.inputs['Color'].default_value = (0.005,0.005,0.005,1)
-bg.inputs['Strength'].default_value = 0.05
+bg.inputs['Color'].default_value = (0.002,0.002,0.002,1)
+bg.inputs['Strength'].default_value = 0.02
 wn.links.new(bg.outputs['Background'], outw.inputs['Surface'])
 
 cam_data = bpy.data.cameras.new('camera'); cam_data.type = 'PERSP'; cam_data.angle = math.radians(32)
