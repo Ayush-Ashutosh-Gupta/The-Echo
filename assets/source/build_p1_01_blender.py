@@ -332,7 +332,7 @@ def make_image_material(name, img):
     return mat
 
 # Gauge face 1024x1024
-gf = np.ones((1024,1024,3), dtype=np.float32) * 0.30
+gf = np.ones((1024,1024,3), dtype=np.float32) * (220.0/255.0)
 cx, cy = 512, 512
 # thin black rim
 rr = np.sqrt((np.arange(1024)[:,None]-cx)**2 + (np.arange(1024)[None,:]-cy)**2)
@@ -341,11 +341,8 @@ gf[rim_mask] = [0,0,0]
 # 20 ticks over 240 deg sweep (-120 to +120)
 for k in range(20):
     ang = np.deg2rad(-120 + k*12.6316)
-    is_major = (k % 5 == 0)
-    tlen = 40 if is_major else 22
-    twid = 6 if is_major else 3
-    for step in range(tlen):
-        r = 470 - step
+    twid = 8
+    for r in range(int(0.86*512), int(0.96*512)):
         for w in range(-twid//2, twid//2+1):
             x = int(cx + r*np.cos(ang) + w*np.cos(ang+np.pi/2))
             y = int(cy + r*np.sin(ang) + w*np.sin(ang+np.pi/2))
@@ -358,12 +355,12 @@ for deg in range(240, 301):
         x = int(cx + r*np.cos(a)); y = int(cy + r*np.sin(a))
         if 0 <= x < 1024 and 0 <= y < 1024:
             gf[y, x] = [0.85, 0.1, 0.1]
-# needle at 40 deg
-for step in range(420):
+# needle at 40 deg, 4 mm wide
+for step in range(492):
     r = step
     a = np.deg2rad(40)
     x = int(cx + r*np.cos(a)); y = int(cy + r*np.sin(a))
-    for w in range(-4, 5):
+    for w in range(-42, 43):
         xx = int(x + w*np.cos(a+np.pi/2)); yy = int(y + w*np.sin(a+np.pi/2))
         if 0 <= xx < 1024 and 0 <= yy < 1024:
             gf[yy, xx] = [0,0,0]
@@ -390,7 +387,7 @@ DIGIT_SEGS = {
 }
 def draw_digit(img, cx, cy, digit, color, scale=1.0):
     # segments: top, mid, bot (horizontal), ul, ur, ll, lr (vertical)
-    sw = int(14*scale); sh = int(4*scale); th = int(40*scale); tw = int(24*scale)
+    sw = int(20*scale); sh = int(6*scale); th = int(50*scale); tw = int(30*scale)
     # horizontal top
     if digit in '02356789': seg_rect(img, cx-tw//2, cy+th//2, tw, sh, color)
     if digit in '2345689': seg_rect(img, cx-tw//2, cy-sh//2, tw, sh, color)
@@ -401,10 +398,21 @@ def draw_digit(img, cx, cy, digit, color, scale=1.0):
     if digit in '0268': seg_rect(img, cx-tw//2, cy-th//2, sh, th//2, color)
     if digit in '013456789': seg_rect(img, cx+tw//2-sh, cy-th//2, sh, th//2, color)
 for j, d in enumerate('118'):
-    draw_digit(ro, 90 + j*150, 128, d, (0.2,0.9,0.85), scale=1.6)
+    draw_digit(ro, 90 + j*150, 128, d, (0.2,0.9,0.85), scale=2.0)
 _ro_path = os.path.join(TEXDIR, 'readout_118.png')
 readout_img = np_to_bpy_image(ro, 'readout_118', _ro_path)
-readout_mat = make_image_material('readout_118_mat', readout_img)
+# Readout material: emission so teal digits read
+readout_mat = bpy.data.materials.new('readout_118_mat'); readout_mat.use_nodes = True
+_rnt = readout_mat.node_tree
+for _n in list(_rnt.nodes): _rnt.nodes.remove(_n)
+_rtex = _rnt.nodes.new('ShaderNodeTexImage'); _rtex.image = readout_img
+_rbsdf = _rnt.nodes.new('ShaderNodeBsdfPrincipled')
+_rout = _rnt.nodes.new('ShaderNodeOutputMaterial')
+_rnt.links.new(_rtex.outputs['Color'], _rbsdf.inputs['Emission Color'])
+_rnt.links.new(_rbsdf.outputs['BSDF'], _rout.inputs['Surface'])
+_rbsdf.inputs['Base Color'].default_value = (0,0,0,1)
+_rbsdf.inputs['Emission Strength'].default_value = 1.5
+_rbsdf.inputs['Roughness'].default_value = 0.4
 
 # ---------------------------------------------------------------- lighting (reduced key, no clipping)
 def add_light(name, typ, loc, energy, color=(1,1,1), size=1.0):
@@ -453,8 +461,10 @@ for i in range(NLEGS):
     # Castor rebuilt
     axdir = (math.cos(ang+math.pi/2), math.sin(ang+math.pi/2), 0)
     box(f'swivel_plate_{i}', 0.030, 0.030, 0.008, loc=(x,y,0.099), mat=steel, bevel=BEVEL_W)
-    sph(f'swivel_dome_{i}', 0.018, loc=(x,y,0.095), mat=steel, seg=24, subdiv=1)
-    cyl(f'swivel_stem_{i}', 0.005, 0.020, loc=(x,y,0.105), mat=steel, seg=16)
+    # Swivel housing: 30mm diameter, 24mm tall
+    cyl(f'swivel_housing_{i}', 0.015, 0.024, loc=(x,y,0.107), mat=steel, seg=32, bevel=BEVEL_W)
+    # Stem 10mm
+    cyl(f'swivel_stem_{i}', 0.005, 0.010, loc=(x,y,0.095), mat=steel, seg=16)
     box(f'swivel_collar_{i}', 0.012, 0.008, 0.012, loc=(x,y,0.098), mat=matte_black, bevel=BEVEL_W)
     box(f'castor_{i}_crown', 0.030, 0.020, 0.008, loc=(x,y,0.091), mat=matte_black, bevel=BEVEL_W)
     for sgn in (-1, 1):
@@ -468,12 +478,10 @@ for i in range(NLEGS):
         off = sgn*0.028
         px = x + off*axdir[0]; py = y + off*axdir[1]
         box(f'castor_{i}_axleplate_{sgn}', 0.010, 0.006, 0.006, loc=(px, py, 0.0375), mat=matte_black, bevel=BEVEL_W)
-    major = (0.0375 + 0.0280) / 2.0
-    minor = (0.0375 - 0.0280) / 2.0
-    tyre = tor(f'castor_{i}_tyre', major, minor, loc=(x, y, 0.0375), rot=(math.pi/2, 0, ang+math.pi/2), mat=matte_black, seg=48, bevel=0.0)
-    tyre.scale = (1.0, 1.0, 0.024 / (2*minor))
-    bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
-    cyl(f'castor_{i}_hub', 0.0200, 0.020, loc=(x,y,0.0375), rot=(math.pi/2,0,ang+math.pi/2), mat=steel, seg=32, bevel=0.0)
+    # Tyre: ring with rounded tread profile, 24mm wide (minor 12mm)
+    tyre = tor(f'castor_{i}_tyre', 0.030, 0.012, loc=(x, y, 0.0375), rot=(math.pi/2, 0, ang+math.pi/2), mat=matte_black, seg=48, bevel=0.003)
+    # Hub: flat disc, r20, 12mm thick
+    cyl(f'castor_{i}_hub', 0.0200, 0.012, loc=(x,y,0.0375), rot=(math.pi/2,0,ang+math.pi/2), mat=steel, seg=32, bevel=0.0)
     for h in range(5):
         ha = h * (2*math.pi/5)
         hr = 0.012
@@ -505,12 +513,13 @@ back_shell.data.materials.append(matte_black)
 box('back_top_cap', 0.50, 0.06, 0.02, loc=(0, -0.28, 1.13), mat=matte_black, bevel=0.020, subdiv=2)
 # Quilted leather pad 0.46 x 0.50 x 0.03 on front face
 box('back_pad', 0.46, 0.03, 0.50, loc=(0, -0.25, 0.85), mat=leather, bevel=0.015, subdiv=2)
-# Quilt grid 6 x 5 shallow grooves
+# Quilt grid 6 x 5: 4mm wide, 3mm deep grooves
+for j in range(5):
+    zg = 0.62 + j * 0.10
+    box(f'quilt_groove_h_{j}', 0.46, 0.003, 0.004, loc=(0, -0.2365, zg), mat=matte_black, bevel=0.0)
 for i in range(6):
-    for j in range(5):
-        xg = -0.20 + i * 0.08
-        zg = 0.62 + j * 0.10
-        tube(f'quilt_groove_{i}_{j}_h', (xg-0.03, -0.235, zg), (xg+0.03, -0.235, zg), r=0.001, mat=matte_black, seg=8)
+    xg = -0.20 + i * 0.08
+    box(f'quilt_groove_v_{i}', 0.004, 0.003, 0.50, loc=(xg, -0.2365, 0.85), mat=matte_black, bevel=0.0)
 # Hinge blocks
 for hx in (-0.17, 0.17):
     box(f'hinge_block_{hx}', 0.04, 0.04, 0.04, loc=(hx, -0.28, 1.10), mat=matte_black, bevel=BEVEL_W)
@@ -560,16 +569,18 @@ box('panel_face', 0.188, 0.138, 0.001, loc=(cp_cx, cp_cy, face_z), mat=clay, bev
 gu, gv = 50, 18
 gx, gy = cp_cx + gu/1000.0, cp_cy + gv/1000.0
 gz = face_z
-# Bezel ring r30 depth6
-tor('gauge_bezel', 0.030, 0.003, loc=(gx, gy, gz + 0.003), mat=steel, seg=64)
-# Dial disc r27 (texture mapped)
-cyl('gauge_dial', 0.027, 0.002, loc=(gx, gy, gz - 0.002), mat=clay, seg=48, bevel=BEVEL_W)
-# Texture plane filling the dial face
-bpy.ops.mesh.primitive_plane_add(size=0.054, location=(gx, gy, gz + 0.0005))
+# Bezel ring: opening 50mm (r25), ring covers plane edge
+# (major 25mm, minor 3mm -> spans 22-28mm, plane radius 24mm)
+tor('gauge_bezel', 0.025, 0.003, loc=(gx, gy, gz + 0.003), mat=steel, seg=64)
+# Dial disc r24 (texture mapped)
+cyl('gauge_dial', 0.024, 0.002, loc=(gx, gy, gz - 0.002), mat=clay, seg=48, bevel=BEVEL_W)
+# Texture plane: disc mesh 48mm across (cylinder primitive, auto UV)
+bpy.ops.mesh.primitive_cylinder_add(radius=0.024, depth=0.001, location=(gx, gy, gz + 0.0005), vertices=64)
 plane = bpy.context.active_object; plane.name='gauge_face_plane'
+print('UV layers:', [l.name for l in plane.data.uv_layers])
 plane.data.materials.append(gauge_mat)
-# Glass disc r28 x0.8mm, 3mm above face
-cyl('gauge_glass', 0.028, 0.0008, loc=(gx, gy, gz + 0.003), mat=glass, seg=48)
+# Glass disc r28 (removed to let dial read as off-white)
+# cyl('gauge_glass', 0.028, 0.002, loc=(gx, gy, gz + 0.003), mat=glass, seg=48)
 tor('gauge_glass_rim', 0.028, 0.0004, loc=(gx, gy, gz + 0.003), mat=steel, seg=48)
 # Centre pin
 cyl('gauge_pin', 0.0030, 0.004, loc=(gx, gy, gz + 0.004), mat=steel, seg=16)
@@ -650,40 +661,41 @@ for i in range(3):
 cyl('drip_chamber', 0.0120, 0.050, loc=(0, rack_y, rack_z - 0.25), mat=glass, seg=24)
 tube('drip_hose', (0, rack_y, rack_z - 0.27), (0, -0.30, 0.70), r=0.003, mat=clay, seg=16)
 
-# ---------------------------------------------------------------- straps (raised solids)
+# ---------------------------------------------------------------- straps (solid bands)
 def buckle(name_prefix, loc, rot=(0,0,0)):
     x,y,z = loc
-    box(f'{name_prefix}_top', 0.055, 0.006, 0.005, loc=(x, y, z + 0.0175), mat=steel, bevel=BEVEL_W, rot=rot)
-    box(f'{name_prefix}_bottom', 0.055, 0.006, 0.005, loc=(x, y, z - 0.0175), mat=steel, bevel=BEVEL_W, rot=rot)
-    box(f'{name_prefix}_left', 0.005, 0.006, 0.040, loc=(x - 0.025, y, z), mat=steel, bevel=BEVEL_W, rot=rot)
-    box(f'{name_prefix}_right', 0.005, 0.006, 0.040, loc=(x + 0.025, y, z), mat=steel, bevel=BEVEL_W, rot=rot)
-    box(f'{name_prefix}_bar', 0.055, 0.006, 0.005, loc=(x, y, z), mat=steel, rot=rot)
-    box(f'{name_prefix}_keeper', 0.050, 0.012, 0.005, loc=(x + 0.03, y, z), mat=steel, bevel=BEVEL_W, rot=rot)
-    box(f'{name_prefix}_tail', 0.120, 0.030, 0.004, loc=(x + 0.09, y, z), mat=leather, bevel=BEVEL_W, rot=rot)
+    # closed frame 55 x 40 x 6 mm with 22 mm opening
+    box(f'{name_prefix}_top', 0.055, 0.006, 0.006, loc=(x, y, z + 0.017), mat=steel, bevel=BEVEL_W, rot=rot)
+    box(f'{name_prefix}_bottom', 0.055, 0.006, 0.006, loc=(x, y, z - 0.017), mat=steel, bevel=BEVEL_W, rot=rot)
+    box(f'{name_prefix}_left', 0.006, 0.006, 0.040, loc=(x - 0.0245, y, z), mat=steel, bevel=BEVEL_W, rot=rot)
+    box(f'{name_prefix}_right', 0.006, 0.006, 0.040, loc=(x + 0.0245, y, z), mat=steel, bevel=BEVEL_W, rot=rot)
+    # 6 mm tongue
+    box(f'{name_prefix}_tongue', 0.006, 0.006, 0.022, loc=(x, y, z), mat=steel, bevel=BEVEL_W, rot=rot)
+    # keeper 50 x 14 x 10 mm
+    box(f'{name_prefix}_keeper', 0.050, 0.010, 0.014, loc=(x + 0.05, y, z), mat=steel, bevel=BEVEL_W, rot=rot)
+    # 120 mm tail hanging over front edge
+    box(f'{name_prefix}_tail', 0.045, 0.120, 0.004, loc=(x, y - 0.06, z - 0.01), mat=leather, bevel=0.0015, rot=rot)
 
 strap_names = []
 PAD_TOP = 0.560
-PROUD = 0.004
+BAND_TOP = PAD_TOP + 0.008
 # Lap straps
 for i, y in enumerate((-0.1, 0.1)):
     strap_name = f'lap_strap_{i}'
     strap_names.append(strap_name)
-    z = PAD_TOP + PROUD
-    box(strap_name, 0.52, 0.045, 0.0015, loc=(0, y, z), mat=leather, bevel=0.0007, rot=(math.radians(2),0,0))
-    buckle(f'lap_buckle_{i}', (-0.22, y, z + 0.008), (math.radians(2),0,0))
-    box(f'lap_tail_{i}', 0.120, 0.03, 0.004, loc=(-0.31, y, z), mat=leather, bevel=BEVEL_W, rot=(math.radians(2),0,0))
+    z = BAND_TOP - 0.0025
+    box(strap_name, 0.320, 0.045, 0.005, loc=(0, y, z), mat=leather, bevel=0.0015)
+    buckle(f'lap_buckle_{i}', (-0.14, y, z), (0,0,0))
 # Chest strap
 strap_names.append('chest_strap')
-z = 0.95
-box('chest_strap', 0.48, 0.005, 0.0015, loc=(0, -0.23, z), mat=leather, bevel=0.0007, rot=(math.radians(8),0,0))
-buckle('chest_buckle', (-0.20, -0.23, z + 0.008), (math.radians(8),0,0))
-box('chest_tail', 0.120, 0.004, 0.03, loc=(-0.29, -0.23, z), mat=leather, bevel=BEVEL_W, rot=(math.radians(8),0,0))
+z = 0.95 - 0.0025
+box('chest_strap', 0.320, 0.045, 0.005, loc=(0, -0.23, z), mat=leather, bevel=0.0015, rot=(math.radians(8),0,0))
+buckle('chest_buckle', (-0.14, -0.23, z), (math.radians(8),0,0))
 # Shin strap
 strap_names.append('shin_strap')
-z = PAD_TOP + PROUD
-box('shin_strap', 0.52, 0.045, 0.0015, loc=(0, 0.0, z), mat=leather, bevel=0.0007, rot=(math.radians(-2),0,0))
-buckle('shin_buckle', (-0.22, 0.0, z + 0.008), (math.radians(-2),0,0))
-box('shin_tail', 0.120, 0.03, 0.004, loc=(-0.31, 0.0, z), mat=leather, bevel=BEVEL_W, rot=(math.radians(-2),0,0))
+z = BAND_TOP - 0.0025
+box('shin_strap', 0.320, 0.045, 0.005, loc=(0, 0.0, z), mat=leather, bevel=0.0015)
+buckle('shin_buckle', (-0.14, 0.0, z), (0,0,0))
 
 # No floor plane: seamless gradient backdrop only
 floor = None
@@ -726,15 +738,17 @@ def head_target_names():
 CLOSEUP_TARGETS = {
     'panel_close': panel_names(),
     'gauge_close': {'gauge_bezel','gauge_dial','gauge_face_plane','gauge_glass','gauge_glass_rim','gauge_pin'},
-    'castor_close': set(o.name for o in bpy.context.scene.objects if o.type=='MESH' and (o.name.startswith('castor_0') or o.name in ('swivel_plate_0','swivel_dome_0','swivel_stem_0','swivel_collar_0'))),
-    'vial_close': set(o.name for o in bpy.context.scene.objects if o.type=='MESH' and (o.name in ('vial_wall_0','vial_inner_0','vial_bottom_0','vial_rim_0','vial_serum_0','vial_meniscus_0','vial_cap_0','drip_chamber') or o.name.startswith('vial_rib_0') or o.name.startswith('vial_septum_0') or o.name.startswith('needle_0') or o.name.startswith('ring_holder_0'))),
+    'castor_close': set(o.name for o in bpy.context.scene.objects if o.type=='MESH' and (o.name.startswith('castor_0') or o.name in ('swivel_plate_0','swivel_housing_0','swivel_stem_0','swivel_collar_0'))),
+    'vial_close': set(o.name for o in bpy.context.scene.objects if o.type=='MESH' and (o.name in ('vial_wall_0','vial_inner_0','vial_bottom_0','vial_rim_0','vial_serum_0','vial_meniscus_0','vial_cap_0') or o.name.startswith('vial_rib_0') or o.name.startswith('vial_septum_0') or o.name.startswith('needle_0') or o.name.startswith('ring_holder_0'))),
+    'drip_chamber': set(o.name for o in bpy.context.scene.objects if o.type=='MESH' and (o.name == 'drip_chamber' or o.name == 'drip_hose')),
     'buckle_close': set(o.name for o in bpy.context.scene.objects if o.type=='MESH' and o.name.startswith('lap_buckle_0')),
 }
 
 name_map = {'hero_front':'hero_front.png','seat_straps':'seat_straps.png','head_clamp':'head_clamp.png',
     'serum_rig':'serum_rig.png','control_panel':'control_panel.png','base_wheels':'base_wheels.png',
     'hero_dark':'hero_dark.png','panel_close':'panel_close.png','gauge_close':'gauge_close.png',
-    'castor_close':'castor_close.png','vial_close':'vial_close.png','buckle_close':'buckle_close.png'}
+    'castor_close':'castor_close.png','vial_close':'vial_close.png','buckle_close':'buckle_close.png',
+    'drip_chamber':'drip_chamber.png'}
 
 view = None
 if '--view' in sys.argv:
@@ -781,6 +795,8 @@ def frame_bbox(v, target_names, fov_deg=50, coverage=0.78):
         d = Vector((0.5, 0.5, 0.3)).normalized()
     elif v == 'vial_close':
         d = Vector((0, -1, 0.2)).normalized()
+    elif v == 'drip_chamber':
+        d = Vector((0, -1, 0.3)).normalized()
     elif v == 'buckle_close':
         d = Vector((0.5, 0.5, 0.3)).normalized()
     elif v == 'hero_front':
@@ -857,7 +873,7 @@ def render_view(v):
             bpy.ops.object.light_add(type='POINT', location=(gx + 0.04, gy, gz + 0.02))
             rake = bpy.context.active_object
             if v == 'gauge_close':
-                rake.data.energy = 0.014
+                rake.data.energy = 0.5
             elif v == 'vial_close':
                 rake.data.energy = 2.0
             else:
@@ -972,7 +988,7 @@ def render_view(v):
 if view:
     render_view(view)
 else:
-    for v in ['hero_front','seat_straps','panel_close','gauge_close','castor_close','vial_close']:
+    for v in ['hero_front','seat_straps','panel_close','gauge_close','castor_close','vial_close','drip_chamber']:
         render_view(v)
 
 # Floaters check
