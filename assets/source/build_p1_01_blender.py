@@ -258,7 +258,7 @@ button_names = ['button_red','button_amber','button_green','button_black']
 for i in range(4):
     bx = cp_cx - 0.04 + (i%2)*0.08
     by = cp_cy - 0.04
-    bz = cp_cz + 0.016 + (i//2)*0.05
+    bz = cp_cz + 0.016 + (i//2)*0.04
     b = cyl(button_names[i], 0.012, 0.015, loc=(bx, by, bz), rot=(math.radians(30),0,0), mat=button_colors[i], seg=24, bevel=0.004)
 
 # toggles on left edge of face
@@ -521,7 +521,30 @@ def render_view(v):
     cov_x = x1-x0; cov_y = y1-y0
     print('VIEW', v, 'cov_x', round(cov_x,3), 'cov_y', round(cov_y,3), 'longest', round(max(cov_x,cov_y),3), 'center_ndc', (round((x0+x1)/2,3),round((y0+y1)/2,3)))
     out = os.path.join(PREV, name_map[v])
+    panel_names = ['panel_housing','panel_face','gauge_bezel','gauge_dial','gauge_ticks','gauge_needle','gauge_glass','button_red','button_amber','button_green','button_black','toggle_1','toggle_2','readout']
     if '--norender' in sys.argv:
+        # Panel bbox verification
+        if view == 'control_panel' or view == 'hero_front':
+            housing = bpy.data.objects.get('panel_housing')
+            if housing:
+                import mathutils
+                def world_bbox(obj):
+                    bb = [obj.matrix_world @ mathutils.Vector(c) for c in obj.bound_box]
+                    xs = [v.x for v in bb]; ys = [v.y for v in bb]; zs = [v.z for v in bb]
+                    return (min(xs),min(ys),min(zs)), (max(xs),max(ys),max(zs))
+                hmin, hmax = world_bbox(housing)
+                print("PANEL_BBOX (housing):", [round(v,4) for v in hmin], [round(v,4) for v in hmax])
+                # housing local dims: 0.20 x 0.09 x 0.137 (w x d x h), center at origin
+                hx, hy, hz = 0.10, 0.045, 0.0685  # half dims
+                for n in panel_names:
+                    o = bpy.data.objects.get(n)
+                    if o and o.type=='MESH':
+                        omin, omax = world_bbox(o)
+                        # transform center to housing local space
+                        center = (omin[0]+omax[0])/2, (omin[1]+omax[1])/2, (omin[2]+omax[2])/2
+                        local = housing.matrix_world.inverted() @ mathutils.Vector(center)
+                        margin_ok = (abs(local.x) <= hx-0.008 and abs(local.z) <= hz-0.008)
+                        print(f"  {n}: min={[round(v,4) for v in omin]} max={[round(v,4) for v in omax]} local_center=({round(local.x,4)},{round(local.y,4)},{round(local.z,4)}) margin_ok={margin_ok}")
         return
     render_to(out, center, r)
 
