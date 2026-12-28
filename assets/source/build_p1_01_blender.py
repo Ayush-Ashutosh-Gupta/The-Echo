@@ -519,7 +519,7 @@ def render_view(v):
     if v == 'hero_dark':
         world.node_tree.nodes['Background'].inputs['Color'].default_value = (0.005,0.005,0.008,1)
         world.node_tree.nodes['Background'].inputs['Strength'].default_value = 0.15
-        key.data.energy = 550; fill.data.energy = 150; rim.data.energy = 400
+        key.data.energy = 700; fill.data.energy = 200; rim.data.energy = 500
         try: rim2.data.energy = 0
         except: pass
     elif v == 'serum_rig':
@@ -531,7 +531,7 @@ def render_view(v):
     else:
         world.node_tree.nodes['Background'].inputs['Color'].default_value = (0.005,0.005,0.008,1)
         world.node_tree.nodes['Background'].inputs['Strength'].default_value = 0.15
-        key.data.energy = 550; fill.data.energy = 150; rim.data.energy = 400
+        key.data.energy = 700; fill.data.energy = 200; rim.data.energy = 500
         try: rim2.data.energy = 0
         except: pass
     x0,x1,y0,y1 = project_corners(center, size)
