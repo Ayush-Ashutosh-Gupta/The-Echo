@@ -137,7 +137,7 @@ panel_mat = make_material('panel_mat', base=(0.05,0.05,0.06), metallic=0.7, roug
 panel_face_mat = make_material('panel_face_mat', base=(0.08,0.08,0.09), metallic=0.7, roughness=0.4, normal_scale=0.05, normal_tex_scale=900)
 leg_mat = make_material('leg_mat', base=(0.02,0.02,0.02), metallic=0.4, roughness=0.55)
 rubber = make_material('rubber', base=(0.03,0.03,0.03), metallic=0.0, roughness=0.6)
-glass = make_material('glass', base=(0.95,0.95,0.95), metallic=0.0, roughness=0.02, transmission=0.95, ior=1.5)
+glass = make_material('glass', base=(0.85,0.90,0.95), metallic=0.0, roughness=0.05, transmission=0.7, ior=1.6)
 serum = make_material('serum', base=(0.15,0.08,0.03), metallic=0.0, roughness=0.1, transmission=0.3, ior=1.33, emission=0.1)
 plastic = make_material('plastic', base=(0.12,0.12,0.13), metallic=0.0, roughness=0.5)
 cap_mat = make_material('cap_mat', base=(0.5,0.1,0.08), metallic=0.8, roughness=0.35)
