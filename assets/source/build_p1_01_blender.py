@@ -1,4 +1,5 @@
 import bpy, os, math, sys
+import numpy as np
 from mathutils import Vector
 
 ROOT = "/workspace/chats/f810ccacde4a924bdf2ebef6"
@@ -228,6 +229,46 @@ bpy.context.scene.render.resolution_y = 1000
 
 clay = make_clay('clay')
 
+def make_matte_black(name):
+    mat = bpy.data.materials.new(name); mat.use_nodes = True
+    nt = mat.node_tree
+    for n in list(nt.nodes): nt.nodes.remove(n)
+    bsdf = node(nt, 'ShaderNodeBsdfPrincipled', (300,0))
+    out = node(nt, 'ShaderNodeOutputMaterial', (600,0))
+    link(nt, bsdf.outputs['BSDF'], out.inputs['Surface'])
+    bsdf.inputs['Base Color'].default_value = (0.02, 0.02, 0.02, 1)
+    bsdf.inputs['Metallic'].default_value = 0.0
+    bsdf.inputs['Roughness'].default_value = 0.9
+    return mat
+
+def make_steel(name):
+    mat = bpy.data.materials.new(name); mat.use_nodes = True
+    nt = mat.node_tree
+    for n in list(nt.nodes): nt.nodes.remove(n)
+    bsdf = node(nt, 'ShaderNodeBsdfPrincipled', (300,0))
+    out = node(nt, 'ShaderNodeOutputMaterial', (600,0))
+    link(nt, bsdf.outputs['BSDF'], out.inputs['Surface'])
+    bsdf.inputs['Base Color'].default_value = (0.72, 0.72, 0.74, 1)
+    bsdf.inputs['Metallic'].default_value = 1.0
+    bsdf.inputs['Roughness'].default_value = 0.35
+    return mat
+
+def make_leather(name):
+    mat = bpy.data.materials.new(name); mat.use_nodes = True
+    nt = mat.node_tree
+    for n in list(nt.nodes): nt.nodes.remove(n)
+    bsdf = node(nt, 'ShaderNodeBsdfPrincipled', (300,0))
+    out = node(nt, 'ShaderNodeOutputMaterial', (600,0))
+    link(nt, bsdf.outputs['BSDF'], out.inputs['Surface'])
+    bsdf.inputs['Base Color'].default_value = (0.30, 0.07, 0.06, 1)
+    bsdf.inputs['Metallic'].default_value = 0.0
+    bsdf.inputs['Roughness'].default_value = 0.65
+    return mat
+
+matte_black = make_matte_black('matte_black')
+steel = make_steel('steel')
+leather = make_leather('leather')
+
 # ---------------------------------------------------------------- lighting (reduced key, no clipping)
 def add_light(name, typ, loc, energy, color=(1,1,1), size=1.0):
     bpy.ops.object.light_add(type=typ, location=loc)
@@ -238,7 +279,7 @@ def add_light(name, typ, loc, energy, color=(1,1,1), size=1.0):
     return l
 
 # Key sun: reduced energy
-key = add_light('key', 'SUN', (4.0, 3.0, 2.0), 0.18, (1,1,1))
+key = add_light('key', 'SUN', (4.0, 3.0, 2.0), 0.08, (1,1,1))
 # Soft fill: 20%
 fill = add_light('fill', 'AREA', (-3.0, 2.0, 2.0), 0.06, (1,1,1), size=3.0)
 # Rim light from behind
@@ -258,96 +299,91 @@ LEGR = 0.33
 for i in range(NLEGS):
     ang = i * (2*math.pi/NLEGS)
     x = LEGR*math.cos(ang); y = LEGR*math.sin(ang)
-    tube(f'leg_{i}', (0,0,0.115), (x,y,0.115), r=0.019, mat=clay, seg=32)
-    sph(f'leg_tip_{i}', 0.016, loc=(x,y,0.115), mat=clay, seg=24, subdiv=1)
-    # Castor corrected
-    # Swivel
-    sph(f'swivel_dome_{i}', 0.018, loc=(x,y,0.095), mat=clay, seg=24, subdiv=1)
-    cyl(f'swivel_stem_{i}', 0.005, 0.020, loc=(x,y,0.105), mat=clay, seg=16)
-    box(f'swivel_collar_{i}', 0.012, 0.008, 0.012, loc=(x,y,0.098), mat=clay, bevel=BEVEL_W)
-    # Crown plate
-    box(f'castor_{i}_crown', 0.030, 0.020, 0.008, loc=(x,y,0.091), mat=clay, bevel=BEVEL_W)
-    # Fork arms curving around tyre
+    tube(f'leg_{i}', (0,0,0.115), (x,y,0.115), r=0.019, mat=matte_black, seg=32)
+    sph(f'leg_tip_{i}', 0.016, loc=(x,y,0.115), mat=matte_black, seg=24, subdiv=1)
+    # Castor rebuilt
     axdir = (math.cos(ang+math.pi/2), math.sin(ang+math.pi/2), 0)
+    sph(f'swivel_dome_{i}', 0.018, loc=(x,y,0.095), mat=steel, seg=24, subdiv=1)
+    cyl(f'swivel_stem_{i}', 0.005, 0.020, loc=(x,y,0.105), mat=steel, seg=16)
+    box(f'swivel_collar_{i}', 0.012, 0.008, 0.012, loc=(x,y,0.098), mat=matte_black, bevel=BEVEL_W)
+    box(f'castor_{i}_crown', 0.030, 0.020, 0.008, loc=(x,y,0.091), mat=matte_black, bevel=BEVEL_W)
     for sgn in (-1, 1):
         off = sgn*0.028
         px = x + off*axdir[0]; py = y + off*axdir[1]
-        # Arm from crown down to axle plate, curving around tyre
-        tube(f'castor_{i}_fork_{sgn}', (px, py, 0.091), (px, py, 0.0375), r=0.005, mat=clay, seg=24)
-    # Axle plates
+        tube(f'castor_{i}_fork_{sgn}', (px, py, 0.091), (px, py, 0.050), r=0.005, mat=matte_black, seg=24)
+        tube(f'castor_{i}_forklow_{sgn}', (px, py, 0.050), (px, py, 0.0375), r=0.005, mat=matte_black, seg=24)
     for sgn in (-1, 1):
         off = sgn*0.028
         px = x + off*axdir[0]; py = y + off*axdir[1]
-        box(f'castor_{i}_axleplate_{sgn}', 0.010, 0.006, 0.006, loc=(px, py, 0.0375), mat=clay, bevel=BEVEL_W)
-    # Tyre: true ring
-    cyl(f'castor_{i}_tyre', 0.0375, 0.024, loc=(x,y,0.0375), rot=(math.pi/2,0,ang+math.pi/2), mat=clay, seg=48, bevel=0.006)
-    # Inner void (visual: smaller cylinder, but we'll keep outer only for clay)
-    # Hub: separate object
-    cyl(f'castor_{i}_hub', 0.0200, 0.020, loc=(x,y,0.0375), rot=(math.pi/2,0,ang+math.pi/2), mat=clay, seg=32)
-    # 5 lightening holes: visual only (small cylinders on hub face, not actual holes)
+        box(f'castor_{i}_axleplate_{sgn}', 0.010, 0.006, 0.006, loc=(px, py, 0.0375), mat=matte_black, bevel=BEVEL_W)
+    major = (0.0375 + 0.0280) / 2.0
+    minor = (0.0375 - 0.0280) / 2.0
+    tyre = tor(f'castor_{i}_tyre', major, minor, loc=(x, y, 0.0375), rot=(math.pi/2, 0, ang+math.pi/2), mat=matte_black, seg=48, bevel=0.0)
+    tyre.scale = (1.0, 1.0, 0.024 / (2*minor))
+    bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
+    cyl(f'castor_{i}_hub', 0.0200, 0.020, loc=(x,y,0.0375), rot=(math.pi/2,0,ang+math.pi/2), mat=steel, seg=32, bevel=0.0)
     for h in range(5):
         ha = h * (2*math.pi/5)
-        hx = x + 0.012*math.cos(ha)*math.cos(ang+math.pi/2) - 0.0 * math.sin(ha)*math.sin(ang+math.pi/2)
-        hy = y + 0.012*math.cos(ha)*math.sin(ang+math.pi/2) + 0.0 * math.sin(ha)*math.cos(ang+math.pi/2)
-        # Actually simpler: holes along the hub face in the axle direction
-        hole_x = x + 0.012 * math.cos(ha) * math.cos(ang)  # approximate
-        hole_y = y + 0.012 * math.cos(ha) * math.sin(ang)
-        # Just create small marker cylinders
-        cyl(f'castor_{i}_hole_{h}', 0.004, 0.002, loc=(hole_x, hole_y, 0.0375), rot=(math.pi/2,0,ang+math.pi/2), mat=clay, seg=12)
-    # Caps: domes on both sides
-    sph(f'castor_{i}_cap_l', 0.0090, loc=(x-0.012*axdir[0], y-0.012*axdir[1], 0.0375), mat=clay, seg=20, subdiv=1)
-    sph(f'castor_{i}_cap_r', 0.0090, loc=(x+0.012*axdir[0], y+0.012*axdir[1], 0.0375), mat=clay, seg=20, subdiv=1)
-    # Axle
-    tube(f'castor_{i}_axle', (x-0.017*axdir[0], y-0.017*axdir[1], 0.0375), (x+0.017*axdir[0], y+0.017*axdir[1], 0.0375), r=0.003, mat=clay, seg=16)
+        hr = 0.012
+        hx = x + hr * math.cos(ha) * math.cos(ang+math.pi/2)
+        hy = y + hr * math.cos(ha) * math.sin(ang+math.pi/2)
+        cyl(f'castor_{i}_hole_{h}', 0.004, 0.022, loc=(hx, hy, 0.0375), rot=(math.pi/2, 0, ang+math.pi/2), mat=matte_black, seg=12, bevel=0.0)
+    sph(f'castor_{i}_cap_l', 0.0090, loc=(x-0.017*axdir[0], y-0.017*axdir[1], 0.0375), mat=steel, seg=20, subdiv=1)
+    sph(f'castor_{i}_cap_r', 0.0090, loc=(x+0.017*axdir[0], y+0.017*axdir[1], 0.0375), mat=steel, seg=20, subdiv=1)
+    tube(f'castor_{i}_axle', (x-0.017*axdir[0], y-0.017*axdir[1], 0.0375), (x+0.017*axdir[0], y+0.017*axdir[1], 0.0375), r=0.003, mat=steel, seg=16)
 
-cyl('hub', 0.055, 0.035, loc=(0,0,0.0975), mat=clay, seg=48)
-cyl('hub_cap', 0.050, 0.010, loc=(0,0,0.115), mat=clay, seg=48)
-cyl('gas_col', 0.048, 0.225, loc=(0,0,0.2275), mat=clay, seg=48)
-cyl('gas_sleeve', 0.036, 0.12, loc=(0,0,0.345), mat=clay, seg=32)
-tor('gas_collar', 0.054, 0.010, loc=(0,0,0.330), mat=clay, seg=48)
-box('seat_plate', 0.140, 0.140, 0.010, loc=(0,0,0.410), mat=clay, bevel=BEVEL_W)
-box('seat_frame', 0.56, 0.54, 0.035, loc=(0,0,0.4525), mat=clay, bevel=BEVEL_W)
-box('seat_pad', 0.60, 0.58, 0.09, loc=(0,0,0.515), mat=clay, bevel=BEVEL_W, subdiv=2)
+cyl('hub', 0.055, 0.035, loc=(0,0,0.0975), mat=matte_black, seg=48)
+cyl('hub_cap', 0.050, 0.010, loc=(0,0,0.115), mat=matte_black, seg=48)
+cyl('gas_col', 0.048, 0.225, loc=(0,0,0.2275), mat=matte_black, seg=48)
+cyl('gas_sleeve', 0.036, 0.12, loc=(0,0,0.345), mat=matte_black, seg=32)
+tor('gas_collar', 0.054, 0.010, loc=(0,0,0.330), mat=matte_black, seg=48)
+box('seat_plate', 0.140, 0.140, 0.010, loc=(0,0,0.410), mat=steel, bevel=BEVEL_W)
+box('seat_frame', 0.56, 0.54, 0.035, loc=(0,0,0.4525), mat=matte_black, bevel=BEVEL_W)
+box('seat_pad', 0.60, 0.58, 0.09, loc=(0,0,0.515), mat=leather, bevel=BEVEL_W, subdiv=2)
 
 # ---------------------------------------------------------------- back and head
-# Back shell: curved surface (cylinder segment, not flat plate)
+# Back shell: curved surface (cylinder segment)
 bpy.ops.mesh.primitive_cylinder_add(radius=0.35, depth=0.70, location=(0,-0.28,0.85), vertices=24)
 back_shell = bpy.context.active_object; back_shell.name='back_shell'
 back_shell.scale = (1.0, 0.28, 1.0)
 bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
-if clay: back_shell.data.materials.append(clay)
-# Leather pad: 12mm in front, quilt seams every 120mm, 15mm rounds, top corners r40
-box('back_pad', 0.62, 0.012, 0.70, loc=(0,-0.268,0.85), mat=clay, bevel=0.015, subdiv=2)
+if back_shell.data.materials: back_shell.data.materials.clear()
+back_shell.data.materials.append(matte_black)
+# Leather pad: quilted
+box('back_pad', 0.62, 0.012, 0.70, loc=(0,-0.268,0.85), mat=leather, bevel=0.015, subdiv=2)
 # Quilt seams
 for i in range(5):
     z = 0.55 + i * 0.12
-    tube(f'quilt_seam_{i}', (-0.28, -0.26, z), (0.28, -0.26, z), r=0.002, mat=clay, seg=12)
-# Headrest
-box('headrest', 0.30, 0.10, 0.18, loc=(0, -0.28, 1.28), mat=clay, bevel=0.04, subdiv=2)
-tube('hinge_pin', (-0.17, -0.28, 1.28), (0.17, -0.28, 1.28), r=0.005, mat=clay, seg=16)
-# Yoke: two 20x12 uprights with cross tube r8
+    tube(f'quilt_seam_{i}', (-0.28, -0.26, z), (0.28, -0.26, z), r=0.002, mat=matte_black, seg=12)
+# Hinge blocks
+for hx in (-0.17, 0.17):
+    box(f'hinge_block_{hx}', 0.04, 0.04, 0.04, loc=(hx, -0.28, 1.28), mat=matte_black, bevel=BEVEL_W)
+tube('hinge_pin', (-0.17, -0.28, 1.28), (0.17, -0.28, 1.28), r=0.005, mat=steel, seg=16)
+# Headrest: 0.30 x 0.18 x 0.09 on posts
+box('headrest', 0.30, 0.18, 0.09, loc=(0, -0.28, 1.28), mat=leather, bevel=0.04, subdiv=2)
+# Posts supporting headrest
+for x in (-0.12, 0.12):
+    tube(f'head_post_{x}', (x, -0.32, 1.05), (x, -0.30, 1.235), r=0.010, mat=matte_black, seg=16)
+# Yoke: two uprights with cross tube
 for x in (-0.14, 0.14):
-    box(f'yoke_upright_{x}', 0.020, 0.012, 0.315, loc=(x, -0.34, 1.1075), mat=clay, bevel=BEVEL_W)
-tube('yoke_cross', (-0.14, -0.34, 1.265), (0.14, -0.34, 1.265), r=0.008, mat=clay, seg=16)
-# Jaw pods: wrap headrest post, front jaw, rear jaw, clamp screw
+    box(f'yoke_upright_{x}', 0.020, 0.012, 0.315, loc=(x, -0.34, 1.1075), mat=matte_black, bevel=BEVEL_W)
+tube('yoke_cross', (-0.14, -0.34, 1.265), (0.14, -0.34, 1.265), r=0.008, mat=matte_black, seg=16)
+# Clamp arms and jaw pods
 for side in (-1, 1):
     x = side * 0.14
-    # Front jaw
-    box(f'jaw_front_{side}', 0.025, 0.015, 0.020, loc=(x, -0.30, 1.10), mat=clay, bevel=BEVEL_W)
-    # Rear jaw
-    box(f'jaw_rear_{side}', 0.025, 0.015, 0.020, loc=(x, -0.38, 1.10), mat=clay, bevel=BEVEL_W)
-    # Clamp screw
-    cyl(f'clamp_screw_{side}', 0.003, 0.015, loc=(x, -0.34, 1.08), mat=clay, seg=12)
+    box(f'clamp_arm_{side}', 0.06, 0.012, 0.012, loc=(x, -0.30, 1.10), mat=matte_black, bevel=BEVEL_W)
+    box(f'jaw_front_{side}', 0.025, 0.015, 0.020, loc=(x, -0.30, 1.10), mat=steel, bevel=BEVEL_W)
+    box(f'jaw_rear_{side}', 0.025, 0.015, 0.020, loc=(x, -0.38, 1.10), mat=steel, bevel=BEVEL_W)
+    cyl(f'clamp_screw_{side}', 0.003, 0.015, loc=(x, -0.34, 1.08), mat=steel, seg=12)
 
 # ---------------------------------------------------------------- armrests (rebuilt, no diagonal tubes)
 for side in (-1, 1):
     x = side * 0.30
     # Vertical support post r12 from seat frame to z0.78
-    cyl(f'arm_post_{side}', 0.012, 0.33, loc=(x, 0, 0.635), mat=clay, seg=24)
-    # Arm bar 200 long along seat
-    box(f'arm_bar_{side}', 0.20, 0.03, 0.02, loc=(x, 0, 0.78), mat=clay, bevel=BEVEL_W)
+    cyl(f'arm_post_{side}', 0.012, 0.33, loc=(x, 0, 0.635), mat=matte_black, seg=24)
+    box(f'arm_bar_{side}', 0.20, 0.03, 0.02, loc=(x, 0, 0.78), mat=matte_black, bevel=BEVEL_W)
     # Arm pad 300x80x60 with 20mm rounds on top
-    box(f'arm_pad_{side}', 0.30, 0.08, 0.06, loc=(x, 0, 0.82), mat=clay, bevel=0.020, subdiv=2)
+    box(f'arm_pad_{side}', 0.30, 0.08, 0.06, loc=(x, 0, 0.82), mat=leather, bevel=0.020, subdiv=2)
 
 # Control panel housing sits flat on right arm pad
 cp_cx, cp_cy, cp_cz = 0.30, 0.0, 0.86
@@ -476,39 +512,34 @@ print(f"  readout: u=+50 v=-45")
 # ---------------------------------------------------------------- serum rack
 rack_y = -0.38
 rack_z = 0.95
-tube('rack_bracket_left', (-0.18, -0.32, rack_z), (-0.18, rack_y, rack_z), r=0.012, mat=clay, seg=24)
-tube('rack_bracket_right', (0.18, -0.32, rack_z), (0.18, rack_y, rack_z), r=0.012, mat=clay, seg=24)
-tube('rack_rail_left', (-0.18, rack_y, rack_z-0.23), (-0.18, rack_y, rack_z+0.23), r=0.006, mat=clay, seg=24)
-tube('rack_rail_right', (0.18, rack_y, rack_z-0.23), (0.18, rack_y, rack_z+0.23), r=0.006, mat=clay, seg=24)
-tube('rack_top', (-0.18, rack_y, rack_z+0.23), (0.18, rack_y, rack_z+0.23), r=0.006, mat=clay, seg=24)
-tube('rack_bottom', (-0.18, rack_y, rack_z-0.23), (0.18, rack_y, rack_z-0.23), r=0.006, mat=clay, seg=24)
+tube('rack_bracket_left', (-0.18, -0.32, rack_z), (-0.18, rack_y, rack_z), r=0.012, mat=matte_black, seg=24)
+tube('rack_bracket_right', (0.18, -0.32, rack_z), (0.18, rack_y, rack_z), r=0.012, mat=matte_black, seg=24)
+tube('rack_rail_left', (-0.18, rack_y, rack_z-0.23), (-0.18, rack_y, rack_z+0.23), r=0.006, mat=matte_black, seg=24)
+tube('rack_rail_right', (0.18, rack_y, rack_z-0.23), (0.18, rack_y, rack_z+0.23), r=0.006, mat=matte_black, seg=24)
+tube('rack_top', (-0.18, rack_y, rack_z+0.23), (0.18, rack_y, rack_z+0.23), r=0.006, mat=matte_black, seg=24)
+tube('rack_bottom', (-0.18, rack_y, rack_z-0.23), (0.18, rack_y, rack_z-0.23), r=0.006, mat=matte_black, seg=24)
 
 for i in range(3):
     x = -0.18 + i*0.18
-    # Vial wall: annulus (outer cylinder, inner hollow visualized as separate object)
+    # Vial wall: annulus (outer cylinder)
     cyl(f'vial_wall_{i}', 0.0190, 0.240, loc=(x, rack_y, rack_z), mat=clay, seg=48)
-    # Inner void (smaller cylinder, same clay - visual wall thickness)
     cyl(f'vial_inner_{i}', 0.0175, 0.238, loc=(x, rack_y, rack_z), mat=clay, seg=48)
-    # Rounded bottom
     sph(f'vial_bottom_{i}', 0.008, loc=(x, rack_y, rack_z - 0.12), mat=clay, seg=16, subdiv=1)
-    # Top rim
-    tor(f'vial_rim_{i}', 0.0190, 0.001, loc=(x, rack_y, rack_z + 0.12), mat=clay, seg=32)
+    tor(f'vial_rim_{i}', 0.0190, 0.001, loc=(x, rack_y, rack_z + 0.12), mat=steel, seg=32)
     # Serum inside: r 16.5, filling lower 60%
-    cyl(f'vial_serum_{i}', 0.0165, 0.144, loc=(x, rack_y, rack_z - 0.048), mat=clay, seg=48)
+    cyl(f'vial_serum_{i}', 0.0165, 0.144, loc=(x, rack_y, rack_z - 0.048), mat=leather, seg=48)
     # Cap: r 20 x 18 with 8 ribs
-    cyl(f'vial_cap_{i}', 0.0200, 0.0180, loc=(x, rack_y, rack_z + 0.13), mat=clay, seg=32)
+    cyl(f'vial_cap_{i}', 0.0200, 0.0180, loc=(x, rack_y, rack_z + 0.13), mat=matte_black, seg=32)
     for rib in range(8):
         ra = rib * (2*math.pi/8)
         rxr = x + 0.020 * math.cos(ra)
         ryr = rack_y + 0.020 * math.sin(ra)
-        box(f'vial_rib_{i}_{rib}', 0.002, 0.002, 0.018, loc=(rxr, ryr, rack_z + 0.13), mat=clay, rot=(0, 0, math.degrees(ra)))
-    # Septum disc r 12
-    cyl(f'vial_septum_{i}', 0.0120, 0.004, loc=(x, rack_y, rack_z + 0.122), mat=clay, seg=24)
-    # Needle r 0.8
-    tube(f'needle_{i}', (x, rack_y, rack_z + 0.12), (x, rack_y, rack_z - 0.02), r=0.0008, mat=clay, seg=12)
-    # Ring holders: two rings r 24, section 4x6, at 75 and 165
-    for rz_off in (0.075, -0.075):
-        tor(f'ring_holder_{i}_{rz_off}', 0.0240, 0.003, loc=(x, rack_y, rack_z + rz_off), rot=(0, math.radians(90), 0), mat=clay, seg=32)
+        box(f'vial_rib_{i}_{rib}', 0.002, 0.002, 0.018, loc=(rxr, ryr, rack_z + 0.13), mat=matte_black, rot=(0, 0, math.degrees(ra)))
+    cyl(f'vial_septum_{i}', 0.0120, 0.004, loc=(x, rack_y, rack_z + 0.122), mat=steel, seg=24)
+    tube(f'needle_{i}', (x, rack_y, rack_z + 0.12), (x, rack_y, rack_z - 0.02), r=0.0008, mat=steel, seg=12)
+    # Ring holders at 75 and 165 mm from vial bottom
+    for rz_off in (-0.045, 0.045):
+        tor(f'ring_holder_{i}_{rz_off}', 0.0240, 0.003, loc=(x, rack_y, rack_z + rz_off), rot=(0, math.radians(90), 0), mat=steel, seg=32)
 
 cyl('drip_chamber', 0.0120, 0.050, loc=(0, rack_y, rack_z - 0.25), mat=clay, seg=24)
 tube('drip_hose', (0, rack_y, rack_z - 0.27), (0, -0.30, 0.70), r=0.003, mat=clay, seg=16)
@@ -516,35 +547,37 @@ tube('drip_hose', (0, rack_y, rack_z - 0.27), (0, -0.30, 0.70), r=0.003, mat=cla
 # ---------------------------------------------------------------- straps (raised solids)
 def buckle(name_prefix, loc, rot=(0,0,0)):
     x,y,z = loc
-    box(f'{name_prefix}_top', 0.055, 0.006, 0.005, loc=(x, y, z + 0.0175), mat=clay, bevel=BEVEL_W, rot=rot)
-    box(f'{name_prefix}_bottom', 0.055, 0.006, 0.005, loc=(x, y, z - 0.0175), mat=clay, bevel=BEVEL_W, rot=rot)
-    box(f'{name_prefix}_left', 0.005, 0.006, 0.030, loc=(x - 0.025, y, z), mat=clay, bevel=BEVEL_W, rot=rot)
-    box(f'{name_prefix}_right', 0.005, 0.006, 0.030, loc=(x + 0.025, y, z), mat=clay, bevel=BEVEL_W, rot=rot)
-    box(f'{name_prefix}_bar', 0.055, 0.006, 0.005, loc=(x, y, z), mat=clay, rot=rot)
-    # Tongue: flat plate 4x3x35 with rounded tip
-    box(f'{name_prefix}_tongue', 0.004, 0.035, 0.003, loc=(x + 0.01, y, z - 0.004), mat=clay, bevel=BEVEL_W, rot=rot)
-    sph(f'{name_prefix}_tongue_tip', 0.002, loc=(x + 0.01, y + 0.0175, z - 0.004), mat=clay, seg=12, subdiv=2)
-    box(f'{name_prefix}_keeper', 0.050, 0.012, 0.005, loc=(x + 0.03, y, z), mat=clay, bevel=BEVEL_W, rot=rot)
-    box(f'{name_prefix}_tail', 0.060, 0.030, 0.004, loc=(x + 0.06, y, z + 0.003), mat=clay, bevel=BEVEL_W, rot=rot)
+    box(f'{name_prefix}_top', 0.055, 0.006, 0.005, loc=(x, y, z + 0.0175), mat=steel, bevel=BEVEL_W, rot=rot)
+    box(f'{name_prefix}_bottom', 0.055, 0.006, 0.005, loc=(x, y, z - 0.0175), mat=steel, bevel=BEVEL_W, rot=rot)
+    box(f'{name_prefix}_left', 0.005, 0.006, 0.040, loc=(x - 0.025, y, z), mat=steel, bevel=BEVEL_W, rot=rot)
+    box(f'{name_prefix}_right', 0.005, 0.006, 0.040, loc=(x + 0.025, y, z), mat=steel, bevel=BEVEL_W, rot=rot)
+    box(f'{name_prefix}_bar', 0.055, 0.006, 0.005, loc=(x, y, z), mat=steel, rot=rot)
+    box(f'{name_prefix}_keeper', 0.050, 0.012, 0.005, loc=(x + 0.03, y, z), mat=steel, bevel=BEVEL_W, rot=rot)
+    box(f'{name_prefix}_tail', 0.060, 0.030, 0.004, loc=(x + 0.06, y, z), mat=leather, bevel=BEVEL_W, rot=rot)
 
 strap_names = []
+PAD_TOP = 0.560
+PROUD = 0.004
 # Lap straps
 for i, y in enumerate((-0.1, 0.1)):
     strap_name = f'lap_strap_{i}'
     strap_names.append(strap_name)
-    box(strap_name, 0.52, 0.045, 0.005, loc=(0, y, 0.575), mat=clay, bevel=0.0015, rot=(math.radians(2),0,0))
-    buckle(f'lap_buckle_{i}', (0.22, y, 0.575 + 0.008), (math.radians(2),0,0))
-    box(f'lap_tail_{i}', 0.06, 0.03, 0.004, loc=(0.28, y, 0.573), mat=clay, bevel=BEVEL_W, rot=(math.radians(2),0,0))
+    z = PAD_TOP + PROUD
+    box(strap_name, 0.52, 0.045, 0.005, loc=(0, y, z), mat=leather, bevel=0.0015, rot=(math.radians(2),0,0))
+    buckle(f'lap_buckle_{i}', (0.22, y, z + 0.008), (math.radians(2),0,0))
+    box(f'lap_tail_{i}', 0.06, 0.03, 0.004, loc=(0.28, y, z), mat=leather, bevel=BEVEL_W, rot=(math.radians(2),0,0))
 # Chest strap
 strap_names.append('chest_strap')
-box('chest_strap', 0.48, 0.005, 0.045, loc=(0, -0.23, 0.95), mat=clay, bevel=0.0015, rot=(math.radians(8),0,0))
-buckle('chest_buckle', (0.20, -0.23, 0.95 + 0.008), (math.radians(8),0,0))
-box('chest_tail', 0.06, 0.004, 0.03, loc=(0.23, -0.23, 0.948), mat=clay, bevel=BEVEL_W, rot=(math.radians(8),0,0))
+z = 0.95
+box('chest_strap', 0.48, 0.005, 0.045, loc=(0, -0.23, z), mat=leather, bevel=0.0015, rot=(math.radians(8),0,0))
+buckle('chest_buckle', (0.20, -0.23, z + 0.008), (math.radians(8),0,0))
+box('chest_tail', 0.06, 0.004, 0.03, loc=(0.23, -0.23, z), mat=leather, bevel=BEVEL_W, rot=(math.radians(8),0,0))
 # Shin strap
 strap_names.append('shin_strap')
-box('shin_strap', 0.52, 0.045, 0.005, loc=(0, 0.0, 0.575), mat=clay, bevel=0.0015, rot=(math.radians(-2),0,0))
-buckle('shin_buckle', (0.22, 0.0, 0.575 + 0.008), (math.radians(-2),0,0))
-box('shin_tail', 0.06, 0.03, 0.004, loc=(0.28, 0.0, 0.573), mat=clay, bevel=BEVEL_W, rot=(math.radians(-2),0,0))
+z = PAD_TOP + PROUD
+box('shin_strap', 0.52, 0.045, 0.005, loc=(0, 0.0, z), mat=leather, bevel=0.0015, rot=(math.radians(-2),0,0))
+buckle('shin_buckle', (0.22, 0.0, z + 0.008), (math.radians(-2),0,0))
+box('shin_tail', 0.06, 0.03, 0.004, loc=(0.28, 0.0, z), mat=leather, bevel=BEVEL_W, rot=(math.radians(-2),0,0))
 
 # floor
 bpy.ops.mesh.primitive_plane_add(size=20, location=(0,0,-0.001))
@@ -584,7 +617,7 @@ def serum_target_names():
 
 def head_target_names():
     return set(o.name for o in bpy.context.scene.objects if o.type=='MESH' and
-               (o.name=='headrest' or o.name.startswith('hinge_') or
+               (o.name=='headrest' or o.name.startswith('head_post') or o.name.startswith('hinge_') or
                 o.name.startswith('yoke_') or o.name.startswith('jaw_') or o.name.startswith('clamp_')))
 
 CLOSEUP_TARGETS = {
@@ -626,7 +659,7 @@ def frame_bbox(v, target_names, fov_deg=50, coverage=0.78):
     if v == 'panel_close':
         cam.data.lens = 35
     elif v == 'gauge_close':
-        cam.data.lens = 50
+        cam.data.lens = 35
     else:
         cam.data.lens = 50
 
@@ -656,7 +689,7 @@ def frame_bbox(v, target_names, fov_deg=50, coverage=0.78):
     elif v == 'serum_rig':
         d = Vector((0.0, -0.906, 0.423)).normalized(); dist = 1.5
     elif v == 'control_panel':
-        d = Vector((0, 0, 1.5)).normalized(); dist = 1.2
+        d = Vector((0, 0, 1.5)).normalized(); dist = 0.5
     elif v == 'base_wheels':
         d = Vector((0.85, 0.9, 0.25)).normalized(); dist = 3.0
     elif v == 'hero_dark':
@@ -670,8 +703,8 @@ def frame_bbox(v, target_names, fov_deg=50, coverage=0.78):
         wc, ws = bbox_of(whole)
         if ws is not None:
             wmax = max(ws.x, ws.y, ws.z)
-            # target height ~1.3m -> distance for 8% margin (coverage 0.92)
-            dist = wmax / (2 * 0.92 * math.tan(fov_v / 2))
+            # coverage 0.78
+            dist = wmax / (2 * 0.78 * math.tan(fov_v / 2))
             if v == 'hero_front':
                 d = Vector((0.85, 1.0, 0.45)).normalized()
             elif v == 'hero_dark':
@@ -756,11 +789,11 @@ def render_view(v):
         bpy.ops.object.light_add(type='POINT', location=(center.x + 0.15, center.y, center.z + 0.15))
         rake = bpy.context.active_object
         if v == 'serum_rig':
-            rake.data.energy = 4.0
+            rake.data.energy = 0.5
         elif v in ('head_clamp','hero_front','hero_dark'):
-            rake.data.energy = 4.0
+            rake.data.energy = 0.5
         else:
-            rake.data.energy = 0.8
+            rake.data.energy = 0.4
         rake.data.shadow_soft_size = 0.05
         rake.name = '_rake2'
         print(f'RAKE2 created energy={rake.data.energy} loc={rake.location}')
@@ -768,6 +801,15 @@ def render_view(v):
     bpy.context.scene.render.filepath = out
     bpy.ops.render.render(write_still=True)
     print(f"RENDERED {out}")
+    try:
+        img = bpy.data.images.load(out)
+        px = np.array(img.pixels, dtype=np.float32).reshape(-1, 4)
+        rgb = px[:, :3]
+        lum = 0.2126*rgb[:,0] + 0.7152*rgb[:,1] + 0.0722*rgb[:,2]
+        print(f"IMAGE_STATS {v}: mean={lum.mean():.4f} std={lum.std():.4f} min={lum.min():.4f} max={lum.max():.4f}")
+        bpy.data.images.remove(img)
+    except Exception as e:
+        print(f"IMAGE_STATS {v}: failed {e}")
     if 'rake' in dir() and rake is not None:
         bpy.data.objects.remove(rake, do_unlink=True)
     if orig_sun_energy is not None:
