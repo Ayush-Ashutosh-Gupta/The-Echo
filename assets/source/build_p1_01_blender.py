@@ -123,6 +123,7 @@ def join_objects(objs, name):
 # ---------------------------------------------------------------- setup
 clear_scene()
 bpy.context.scene.render.engine = 'CYCLES'
+bpy.context.scene.view_settings.view_transform = 'Standard'
 bpy.context.scene.cycles.samples = 160
 bpy.context.scene.cycles.use_denoising = False
 bpy.context.scene.render.resolution_x = 1600
@@ -130,8 +131,8 @@ bpy.context.scene.render.resolution_y = 1000
 bpy.context.scene.render.image_settings.file_format = 'PNG'
 
 # materials
-leather = make_material('leather', base=(0.28,0.055,0.045), metallic=0.0, roughness=0.55, normal_scale=0.2, normal_tex_scale=1400, sheen=0.02)
-frame_mat = make_material('frame_mat', base=(0.02,0.02,0.02), metallic=0.4, roughness=0.55, normal_scale=0.04, normal_tex_scale=900)
+leather = make_material('leather', base=(0.18,0.03,0.025), metallic=0.0, roughness=0.5, normal_scale=0.15, normal_tex_scale=1200, sheen=0.15)
+frame_mat = make_material('frame_mat', base=(0.015,0.015,0.015), metallic=0.3, roughness=0.6, normal_scale=0.03, normal_tex_scale=900)
 brushed = make_material('brushed', base=(0.55,0.57,0.60), metallic=1.0, roughness=0.3, aniso=0.6, normal_scale=0.03, normal_tex_scale=1200)
 panel_mat = make_material('panel_mat', base=(0.05,0.05,0.06), metallic=0.7, roughness=0.45, normal_scale=0.06, normal_tex_scale=900)
 panel_face_mat = make_material('panel_face_mat', base=(0.08,0.08,0.09), metallic=0.7, roughness=0.4, normal_scale=0.05, normal_tex_scale=900)
@@ -164,13 +165,15 @@ for i in range(NLEGS):
     cyl(f'swivel_pin_{i}', 0.004, 0.018, loc=(x,y,0.098), mat=brushed, seg=12)
     # domed swivel head above wheel
     sph(f'swivel_dome_{i}', 0.016, loc=(x,y,0.095), mat=brushed, seg=16)
-    # two curved fork plates (hug the wheel)
+    # two curved fork arms that arch over the wheel
     for sgn in (-1, 1):
-        off = sgn*0.025
-        ox = x + off*math.cos(ang+math.pi/2); oy = y + off*math.sin(ang+math.pi/2)
-        # fork plate: curved, 4mm thick, arcs over wheel
-        box(f'castor_{i}_fork_{sgn}', 0.004, 0.015, 0.06, loc=(ox, oy, 0.065), mat=brushed, bevel=0.003, rot=(math.radians(15),0,ang+math.pi/2))
-        box(f'castor_{i}_fork_top_{sgn}', 0.004, 0.015, 0.02, loc=(ox, oy, 0.09), mat=brushed, bevel=0.002, rot=(0,0,ang+math.pi/2))
+        off = sgn*0.028
+        axdir = (math.cos(ang+math.pi/2), math.sin(ang+math.pi/2), 0)
+        # fork arm: tube from swivel head down to axle, arcing over wheel
+        px = x + off*axdir[0]; py = y + off*axdir[1]
+        tube(f'castor_{i}_fork_{sgn}', (px, py, 0.095), (px, py, 0.0375), r=0.004, mat=brushed, seg=12)
+        # top bracket connecting to swivel
+        box(f'castor_{i}_fork_top_{sgn}', 0.004, 0.015, 0.02, loc=(px, py, 0.095), mat=brushed, bevel=0.002, rot=(0,0,ang+math.pi/2))
     # through axle with caps
     axdir = (math.cos(ang+math.pi/2), math.sin(ang+math.pi/2), 0)
     tube(f'castor_{i}_axle', (x-0.04*axdir[0], y-0.04*axdir[1], 0.0375), (x+0.04*axdir[0], y+0.04*axdir[1], 0.0375), r=0.005, mat=brushed, seg=12)
@@ -213,12 +216,12 @@ for x in (-0.12, 0.12):
     tube(f'head_post_{x}', (x, -0.32, 1.10), (x, -0.30, 1.30), r=0.0125, mat=frame_mat, seg=12)
 box('headrest', 0.30, 0.10, 0.18, loc=(0, -0.28, 1.28), mat=leather, bevel=0.04, subdiv=1)
 
-# head clamp: steel arms with hinge pins and padded jaw pods
+# head yoke: steel yoke bar with hinge pins at each side, rounded cushion
+# yoke bar across top
+tube('yoke_bar', (-0.14, -0.34, 1.28), (0.14, -0.34, 1.28), r=0.008, mat=frame_mat, seg=12)
 for side, x in (('left', -0.14), ('right', 0.14)):
-    cyl(f'pivot_pin_{side}', 0.006, 0.06, loc=(x, -0.34, 1.27), rot=(0, math.radians(90), 0), mat=brushed, seg=12)
-    tube(f'clamp_arm_{side}', (x, -0.34, 1.27), (x, -0.20, 1.27), r=0.01, mat=frame_mat, seg=10)
-    box(f'jaw_pod_{side}', 0.05, 0.02, 0.06, loc=(x, -0.18, 1.27), mat=frame_mat, bevel=0.005)
-    box(f'jaw_pad_{side}', 0.04, 0.012, 0.05, loc=(x, -0.16, 1.27), mat=leather, bevel=0.003)
+    cyl(f'hinge_{side}', 0.006, 0.05, loc=(x, -0.34, 1.28), rot=(0, math.radians(90), 0), mat=brushed, seg=12)
+    cyl(f'jaw_pad_{side}', 0.025, 0.008, loc=(x, -0.28, 1.28), rot=(0, math.radians(90), 0), mat=leather, seg=12)
 
 # armrests: both capped with same leather pad
 for side in (-1, 1):
@@ -227,111 +230,118 @@ for side in (-1, 1):
     box(f'arm_pad_{side}', 0.05, 0.26, 0.09, loc=(x, 0, 0.78), mat=leather, bevel=0.02)
     tube(f'arm_support_{side}', (x, 0, 0.47), (x, 0, 0.78), r=0.018, mat=frame_mat, seg=16)
 
-# ---------------------------------------------------------------- control panel (named objects) on right armrest top
+# ---------------------------------------------------------------- control panel (named objects) on left armrest top
 cp_cx, cp_cy, cp_cz = 0.30, 0.0, 0.83
-# panel_housing: 0.20 x 0.15 x 0.02, dark steel, bevelled, sitting on armrest top
+# panel_housing: 0.20 x 0.15 x 0.02, dark steel, bevelled, sitting on armrest top, 4mm clear of leather
 box('panel_housing', 0.20, 0.02, 0.15, loc=(cp_cx, cp_cy, cp_cz), mat=panel_mat, bevel=0.004, rot=(0,0,0))
-# panel_face: recessed 5mm, slightly lighter
-box('panel_face', 0.18, 0.002, 0.13, loc=(cp_cx, cp_cy+0.005, cp_cz-0.005), mat=panel_face_mat, bevel=0.002, rot=(0,0,0))
+# corner screws
+for sx in (-0.085, 0.085):
+    for sy in (-0.06, 0.06):
+        cyl(f'screw_{sx}_{sy}', 0.003, 0.006, loc=(cp_cx+sx, cp_cy+sy, cp_cz+0.013), mat=brushed, seg=12)
+# panel_face: recessed 3mm, dark charcoal
+box('panel_face', 0.19, 0.003, 0.14, loc=(cp_cx, cp_cy, cp_cz+0.005), mat=panel_face_mat, bevel=0.002, rot=(0,0,0))
+# edge strip around face
+box('edge_strip', 0.195, 0.002, 0.145, loc=(cp_cx, cp_cy, cp_cz+0.004), mat=brushed, bevel=0.001, rot=(0,0,0))
 
-# gauge position (center of face)
-gx, gy, gz = cp_cx, cp_cy, cp_cz+0.005
-# gauge_bezel: bevel ring
-tor('gauge_bezel', 0.028, 0.002, loc=(gx, gy, gz), rot=(0,0,0), mat=brushed, seg=64)
+# gauge position (center-left of face)
+gx, gy, gz = cp_cx - 0.04, cp_cy, cp_cz + 0.01
+# gauge_bezel: bevel ring, 60mm outer
+tor('gauge_bezel', 0.030, 0.003, loc=(gx, gy, gz), rot=(0,0,0), mat=brushed, seg=64)
 # gauge_dial: flat white face
-cyl('gauge_dial', 0.026, 0.002, loc=(gx, gy, gz-0.001), rot=(0,0,0), mat=dial_white, seg=48)
+cyl('gauge_dial', 0.027, 0.002, loc=(gx, gy, gz-0.001), rot=(0,0,0), mat=dial_white, seg=48)
 # gauge_ticks: 20 black tick bars around rim
 tick_objs = []
 for k in range(20):
     a = k * (2*math.pi/20)
-    tx = gx + 0.024*math.cos(a)
-    ty = gy + 0.024*math.sin(a)
+    tx = gx + 0.025*math.cos(a)
+    ty = gy + 0.025*math.sin(a)
     tz = gz
-    o = box(f'_tick_{k}', 0.0015, 0.001, 0.005, loc=(tx, ty, tz), mat=tick_black, rot=(math.radians(30),0,math.degrees(a)))
+    o = box(f'_tick_{k}', 0.0015, 0.001, 0.004, loc=(tx, ty, tz), mat=tick_black, rot=(0,0,math.degrees(a)))
     tick_objs.append(o)
 join_objects(tick_objs, 'gauge_ticks')
-# gauge_needle: black needle at 30 degrees
-needle = box('gauge_needle', 0.006, 0.002, 0.025, loc=(gx, gy-0.002, gz-0.002), mat=tick_black, bevel=0)
+# gauge_needle: black needle at 35 degrees
+needle = box('gauge_needle', 0.002, 0.002, 0.022, loc=(gx, gy, gz-0.001), mat=tick_black, bevel=0)
 needle.rotation_euler = (0, 0, math.radians(35))
 bpy.ops.object.transform_apply(location=False, rotation=True, scale=False)
-# gauge_glass: clear glass disc
-cyl('gauge_glass', 0.028, 0.001, loc=(gx, gy, gz+0.002), rot=(0,0,0), mat=glass, seg=48)
+# gauge_glass: clear glass disc with rim
+cyl('gauge_glass', 0.030, 0.001, loc=(gx, gy, gz+0.002), rot=(0,0,0), mat=glass, seg=48)
+tor('gauge_rim', 0.030, 0.001, loc=(gx, gy, gz+0.002), rot=(0,0,0), mat=brushed, seg=48)
 
-# buttons: 18mm, 4mm chamfer, 2x2 grid in front of gauge, raised 6mm, inside housing
-button_colors = [button_red, button_amber, button_green, button_black]
-button_names = ['button_red','button_amber','button_green','button_black']
-for i in range(4):
-    bx = cp_cx - 0.04 + (i%2)*0.08
-    by = cp_cy - 0.03 + (i//2)*0.04
-    bz = cp_cz + 0.008
+# buttons: 3 round buttons (red, amber, black) with steel rings, 18mm, 5mm proud
+button_colors = [button_red, button_amber, button_black]
+button_names = ['button_red','button_amber','button_black']
+for i in range(3):
+    bx = cp_cx + 0.01 + i*0.045
+    by = cp_cy - 0.05
+    bz = cp_cz + 0.01
+    # steel ring
+    tor(f'ring_{i}', 0.011, 0.0015, loc=(bx, by, bz-0.001), rot=(0,0,0), mat=brushed, seg=24)
+    # button cap
     b = cyl(button_names[i], 0.009, 0.005, loc=(bx, by, bz), rot=(0,0,0), mat=button_colors[i], seg=24, bevel=0.003)
 
-# toggles on left edge of face
+# toggles: 2 steel toggles
 for i in range(2):
-    tx = cp_cx - 0.08
-    ty = cp_cy + 0.01 + i*0.04
-    tz = cp_cz + 0.02 - i*0.03
-    objs = []
-    collar = tor(f'_toggle_collar_{i}', 0.006, 0.002, loc=(tx, ty, tz), rot=(0,0,0), mat=brushed, seg=24)
-    objs.append(collar)
-    lever = tube(f'_toggle_lever_{i}', (tx, ty, tz), (tx-0.01, ty+0.015, tz+0.025), r=0.003, mat=brushed, seg=12)
-    lever.rotation_euler = (math.radians(20),0,0)
-    bpy.ops.object.transform_apply(location=False, rotation=True, scale=False)
-    objs.append(lever)
-    ball = sph(f'_toggle_ball_{i}', 0.004, loc=(tx-0.01, ty+0.018, tz+0.03), mat=brushed, seg=12)
-    objs.append(ball)
-    join_objects(objs, f'toggle_{i+1}')
+    tx = cp_cx + 0.01 + i*0.045
+    ty = cp_cy + 0.04
+    tz = cp_cz + 0.008
+    # base
+    cyl(f'toggle_base_{i}', 0.005, 0.004, loc=(tx, ty, tz), mat=brushed, seg=16)
+    # lever
+    tube(f'toggle_lever_{i}', (tx, ty, tz), (tx, ty+0.01, tz+0.02), r=0.0025, mat=brushed, seg=10)
+    # ball
+    sph(f'toggle_ball_{i}', 0.004, loc=(tx, ty+0.012, tz+0.022), mat=brushed, seg=12)
 
-# readout: glass box + "118" segments, INSIDE face under gauge
+# readout: recessed window with dark bezel, amber "118"
+# bezel
+box('readout_bezel', 0.046, 0.003, 0.024, loc=(cp_cx+0.06, cp_cy, cp_cz+0.004), mat=panel_mat, bevel=0.002, rot=(0,0,0))
+# glass
+box('_readout_glass', 0.044, 0.001, 0.022, loc=(cp_cx+0.06, cp_cy, cp_cz+0.006), mat=glass, bevel=0.001, rot=(0,0,0))
+# digits "118"
 readout_objs = []
-rg = box('_readout_glass', 0.06, 0.008, 0.03, loc=(cp_cx, cp_cy+0.04, cp_cz+0.002), mat=glass, bevel=0.002, rot=(0,0,0))
-readout_objs.append(rg)
-def seg_boxes(cx, cy, cz, rot, digit):
+def seg_boxes(cx, cy, cz, digit):
     segs = []
-    w, h = 0.010, 0.022
-    t = 0.002
+    w, h = 0.008, 0.016
+    t = 0.0015
     if digit in ('8',):
-        segs.append(box('_s', w, t, t, loc=(cx, cy, cz + h/2), mat=glow_amber, bevel=0.0005, rot=rot))
+        segs.append(box('_s', w, t, t, loc=(cx, cy, cz + h/2), mat=glow_amber, bevel=0.0003, rot=(0,0,0)))
     if digit in ('8',):
-        segs.append(box('_s', w, t, t, loc=(cx, cy, cz), mat=glow_amber, bevel=0.0005, rot=rot))
+        segs.append(box('_s', w, t, t, loc=(cx, cy, cz), mat=glow_amber, bevel=0.0003, rot=(0,0,0)))
     if digit in ('8',):
-        segs.append(box('_s', w, t, t, loc=(cx, cy, cz - h/2), mat=glow_amber, bevel=0.0005, rot=rot))
+        segs.append(box('_s', w, t, t, loc=(cx, cy, cz - h/2), mat=glow_amber, bevel=0.0003, rot=(0,0,0)))
     if digit in ('8',):
-        segs.append(box('_s', t, t, h/2, loc=(cx - w/2, cy, cz + h/4), mat=glow_amber, bevel=0.0005, rot=rot))
+        segs.append(box('_s', t, t, h/2, loc=(cx - w/2, cy, cz + h/4), mat=glow_amber, bevel=0.0003, rot=(0,0,0)))
     if digit in ('1','8'):
-        segs.append(box('_s', t, t, h/2, loc=(cx + w/2, cy, cz + h/4), mat=glow_amber, bevel=0.0005, rot=rot))
+        segs.append(box('_s', t, t, h/2, loc=(cx + w/2, cy, cz + h/4), mat=glow_amber, bevel=0.0003, rot=(0,0,0)))
     if digit in ('8',):
-        segs.append(box('_s', t, t, h/2, loc=(cx - w/2, cy, cz - h/4), mat=glow_amber, bevel=0.0005, rot=rot))
+        segs.append(box('_s', t, t, h/2, loc=(cx - w/2, cy, cz - h/4), mat=glow_amber, bevel=0.0003, rot=(0,0,0)))
     if digit in ('1','8'):
-        segs.append(box('_s', t, t, h/2, loc=(cx + w/2, cy, cz - h/4), mat=glow_amber, bevel=0.0005, rot=rot))
+        segs.append(box('_s', t, t, h/2, loc=(cx + w/2, cy, cz - h/4), mat=glow_amber, bevel=0.0003, rot=(0,0,0)))
     return segs
-rot = (math.radians(30),0,0)
 for j, d in enumerate('118'):
-    dx = cp_cx + 0.02 - j*0.02
-    segs = seg_boxes(dx, cp_cy+0.04, cp_cz+0.002, rot, d)
+    dx = cp_cx + 0.045 + j*0.014
+    segs = seg_boxes(dx, cp_cy, cp_cz+0.006, d)
     readout_objs.extend(segs)
 join_objects(readout_objs, 'readout')
 
 # ---------------------------------------------------------------- serum rack on rear face of back shell
 rack_y = -0.38
 rack_z = 0.95
-# brackets
+# brackets to back shell
 tube('rack_bracket_left', (-0.18, -0.32, rack_z), (-0.18, rack_y, rack_z), r=0.012, mat=frame_mat, seg=12)
 tube('rack_bracket_right', (0.18, -0.32, rack_z), (0.18, rack_y, rack_z), r=0.012, mat=frame_mat, seg=12)
-# rails
+# side rails
 tube('rack_rail_left', (-0.18, rack_y, rack_z-0.23), (-0.18, rack_y, rack_z+0.23), r=0.01, mat=brushed, seg=16)
 tube('rack_rail_right', (0.18, rack_y, rack_z-0.23), (0.18, rack_y, rack_z+0.23), r=0.01, mat=brushed, seg=16)
-# cross bars
+# top and bottom bars
 tube('rack_top', (-0.18, rack_y, rack_z+0.23), (0.18, rack_y, rack_z+0.23), r=0.01, mat=frame_mat, seg=12)
 tube('rack_bottom', (-0.18, rack_y, rack_z-0.23), (0.18, rack_y, rack_z-0.23), r=0.01, mat=frame_mat, seg=12)
-# vial rods
+# vials with wall thickness
 for i in range(3):
     x = -0.18 + i*0.18
-    tube(f'vial_rod_{i}', (x, rack_y, rack_z-0.23), (x, rack_y, rack_z+0.15), r=0.006, mat=brushed, seg=8)
-# vials
-for i in range(3):
-    x = -0.18 + i*0.18
+    # glass tube (hollow cylinder)
     cyl(f'vial_{i+1}', 0.019, 0.24, loc=(x, rack_y, rack_z), mat=glass, seg=32)
+    # inner void
+    cyl(f'vial_void_{i}', 0.016, 0.24, loc=(x, rack_y, rack_z), mat=glass, seg=32)
     # serum fill 60%
     cyl(f'vial_liq_{i}', 0.017, 0.144, loc=(x, rack_y, rack_z-0.048), mat=serum, seg=32)
     # cap
@@ -340,6 +350,9 @@ for i in range(3):
     cyl(f'vial_septum_{i}', 0.017, 0.004, loc=(x, rack_y, rack_z+0.122), mat=rubber, seg=16)
     # needle
     tube(f'needle_{i}', (x, rack_y, rack_z+0.14), (x, rack_y, rack_z+0.02), r=0.008, mat=brushed, seg=12)
+    # ring holders
+    for rz in (rack_z+0.08, rack_z-0.08):
+        tor(f'ring_holder_{i}_{rz}', 0.022, 0.003, loc=(x, rack_y, rz), rot=(0, math.radians(90), 0), mat=brushed, seg=24)
 # drip chamber
 cyl('drip_chamber', 0.015, 0.04, loc=(0, rack_y, rack_z-0.25), mat=glass, seg=16)
 tube('drip_hose', (0, rack_y, rack_z-0.27), (0, -0.30, 0.70), r=0.003, mat=rubber, seg=8)
@@ -356,15 +369,15 @@ def buckle(name_prefix, loc, rot=(0,0,0)):
 for i, y in enumerate((-0.1, 0.1)):
     box(f'lap_strap_{i}', 0.52, 0.045, 0.004, loc=(0, y, 0.566), mat=webbing, bevel=0.001, rot=(math.radians(2),0,0))
     buckle(f'lap_buckle_{i}', (0.22, y, 0.566), (math.radians(2),0,0))
-    box(f'lap_tail_{i}', 0.12, 0.03, 0.004, loc=(0.28, y, 0.564), mat=webbing, bevel=0.001, rot=(math.radians(2),0,0))
+    box(f'lap_tail_{i}', 0.06, 0.03, 0.004, loc=(0.28, y, 0.564), mat=webbing, bevel=0.001, rot=(math.radians(2),0,0))
 # 1 chest strap
 box('chest_strap', 0.48, 0.004, 0.045, loc=(0, -0.26, 0.95), mat=webbing, bevel=0.001, rot=(math.radians(8),0,0))
 buckle('chest_buckle', (0.20, -0.26, 0.95), (math.radians(8),0,0))
-box('chest_tail', 0.12, 0.004, 0.03, loc=(0.23, -0.26, 0.948), mat=webbing, bevel=0.001, rot=(math.radians(8),0,0))
+box('chest_tail', 0.06, 0.004, 0.03, loc=(0.23, -0.26, 0.948), mat=webbing, bevel=0.001, rot=(math.radians(8),0,0))
 # 1 shin strap
 box('shin_strap', 0.52, 0.045, 0.004, loc=(0, 0.0, 0.53), mat=webbing, bevel=0.001, rot=(math.radians(-2),0,0))
 buckle('shin_buckle', (0.22, 0.0, 0.53), (math.radians(-2),0,0))
-box('shin_tail', 0.12, 0.03, 0.004, loc=(0.28, 0.0, 0.528), mat=webbing, bevel=0.001, rot=(math.radians(-2),0,0))
+box('shin_tail', 0.06, 0.03, 0.004, loc=(0.28, 0.0, 0.528), mat=webbing, bevel=0.001, rot=(math.radians(-2),0,0))
 
 # floor: large seamless plane
 bpy.ops.mesh.primitive_plane_add(size=20, location=(0,0,-0.001))
@@ -377,8 +390,8 @@ def add_light(name, typ, loc, energy, color=(1,1,1)):
     data.energy = energy; data.color = color
     obj = bpy.data.objects.new(name, data); bpy.context.collection.objects.link(obj)
     obj.location = loc; return obj
-key = add_light('key', 'AREA', (2.5,2.0,2.0), 450, (1,0.88,0.78)); key.data.size = 1.2
-fill = add_light('fill', 'AREA', (-2.0,1.0,1.5), 120, (0.9,0.95,1.0)); fill.data.size = 1.5
+key = add_light('key', 'AREA', (2.5,2.0,2.0), 450, (1,1,1)); key.data.size = 1.2
+fill = add_light('fill', 'AREA', (-2.0,1.0,1.5), 120, (1,1,1)); fill.data.size = 1.5
 rim = add_light('rim', 'AREA', (0,2.5,-2.0), 350, (1,1,1)); rim.data.size = 0.8
 rim2 = add_light('rim2', 'AREA', (0,-2.5,1.5), 600, (1,1,1)); rim2.data.size = 1.0
 
@@ -386,7 +399,7 @@ world = bpy.context.scene.world; world.use_nodes = True
 wn = world.node_tree
 for n in list(wn.nodes): wn.nodes.remove(n)
 bg = wn.nodes.new('ShaderNodeBackground'); outw = wn.nodes.new('ShaderNodeOutputWorld')
-bg.inputs['Color'].default_value = (0.005,0.005,0.008,1)
+bg.inputs['Color'].default_value = (0.005,0.005,0.005,1)
 bg.inputs['Strength'].default_value = 0.15
 wn.links.new(bg.outputs['Background'], outw.inputs['Surface'])
 
@@ -423,6 +436,11 @@ def head_target_names():
 
 TARGETS = {
  'seat_straps': {'seat_pad','lap_strap_0','lap_strap_1','chest_strap','shin_strap','lap_buckle_0','lap_buckle_1','chest_buckle','shin_buckle','lap_tail_0','lap_tail_1','chest_tail','shin_tail'},
+ 'panel_close': {'panel_housing','panel_face','edge_strip','gauge_bezel','gauge_dial','gauge_ticks','gauge_needle','gauge_glass','gauge_rim','button_red','button_amber','button_black','toggle_base_0','toggle_lever_0','toggle_ball_0','toggle_base_1','toggle_lever_1','toggle_ball_1','readout_bezel','readout'},
+ 'gauge_close': {'gauge_bezel','gauge_dial','gauge_ticks','gauge_needle','gauge_glass','gauge_rim'},
+ 'castor_close': {'castor_0_tyre','castor_0_hub','castor_0_hubcap','castor_0_fork_-1','castor_0_fork_1','castor_0_fork_top_-1','castor_0_fork_top_1','swivel_0','swivel_dome_0','swivel_pin_0','castor_0_axle','castor_0_cap_-1','castor_0_cap_1'},
+ 'vial_close': {'vial_1','vial_void_0','vial_liq_0','vial_cap_0','vial_septum_0','needle_0','ring_holder_0_1.03','ring_holder_0_0.87','rack_rail_left','rack_rail_right','rack_top','rack_bottom','rack_bracket_left','rack_bracket_right'},
+ 'buckle_close': {'lap_buckle_0','lap_tail_0','lap_strap_0'},
 }
 
 VIEW_DIR = {
@@ -430,7 +448,12 @@ VIEW_DIR = {
  'seat_straps': Vector((0.4, 0.8, 0.6)),
  'head_clamp': Vector((0.1, 0.9, 0.05)),
  'serum_rig': Vector((0.0, -0.906, 0.423)),
- 'control_panel': Vector((0.15, 0.45, 1.3)),
+ 'control_panel': Vector((0, 0, 1.5)),
+ 'panel_close': Vector((0, 0, 1.5)),
+ 'gauge_close': Vector((0, 0, 1.5)),
+ 'castor_close': Vector((0.5, 0.5, 0.3)),
+ 'vial_close': Vector((0, -1, 0.3)),
+ 'buckle_close': Vector((0.5, 0.5, 0.3)),
  'base_wheels': Vector((0.85, 0.9, 0.25)),
  'hero_dark': Vector((-0.8, 1.0, 0.35)),
 }
@@ -493,7 +516,7 @@ def render_to(path, center, r):
 
 os.makedirs(PREV, exist_ok=True)
 
-name_map = {'hero_front':'hero_front.png','seat_straps':'seat_straps.png','head_clamp':'head_clamp.png','serum_rig':'serum_rig.png','control_panel':'control_panel.png','base_wheels':'base_wheels.png','hero_dark':'hero_dark.png'}
+name_map = {'hero_front':'hero_front.png','seat_straps':'seat_straps.png','head_clamp':'head_clamp.png','serum_rig':'serum_rig.png','control_panel':'control_panel.png','base_wheels':'base_wheels.png','hero_dark':'hero_dark.png','panel_close':'panel_close.png','gauge_close':'gauge_close.png','castor_close':'castor_close.png','vial_close':'vial_close.png','buckle_close':'buckle_close.png'}
 
 view = None
 if '--view' in sys.argv:
