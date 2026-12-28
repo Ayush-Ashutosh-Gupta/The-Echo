@@ -224,7 +224,7 @@ box('panel_face', 0.18, 0.002, 0.13, loc=(cp_cx, cp_cy+0.005, cp_cz-0.005), mat=
 # gauge position (back of face)
 gx, gy, gz = cp_cx, cp_cy+0.06, cp_cz+0.03
 # gauge_bezel
-tor('gauge_bezel', 0.030, 0.003, loc=(gx, gy, gz), rot=(math.radians(30),0,0), mat=brushed, seg=48)
+tor('gauge_bezel', 0.029, 0.002, loc=(gx, gy, gz), rot=(math.radians(30),0,0), mat=brushed, seg=48)
 # gauge_dial (white face)
 cyl('gauge_dial', 0.027, 0.002, loc=(gx, gy-0.008, gz-0.008), rot=(math.radians(30),0,0), mat=dial_white, seg=48)
 # gauge_ticks: 20 small raised bars
@@ -234,7 +234,7 @@ for k in range(20):
     tx = gx + 0.027*math.cos(a)*math.cos(math.radians(30))
     ty = gy - 0.007 + 0.027*math.sin(a)
     tz = gz - 0.007 + 0.027*math.cos(a)*math.sin(math.radians(30))
-    o = box(f'_tick_{k}', 0.002, 0.001, 0.006, loc=(tx, ty, tz), mat=tick_black, rot=(math.radians(30),0,math.degrees(a)))
+    o = box(f'_tick_{k}', 0.0015, 0.001, 0.005, loc=(tx, ty, tz), mat=tick_black, rot=(math.radians(30),0,math.degrees(a)))
     tick_objs.append(o)
 join_objects(tick_objs, 'gauge_ticks')
 # gauge_needle (thin tapered bar at 30 degrees)
@@ -242,7 +242,7 @@ needle = box('gauge_needle', 0.006, 0.002, 0.025, loc=(gx, gy-0.008, gz-0.008), 
 needle.rotation_euler = (math.radians(30), 0, math.radians(30))
 bpy.ops.object.transform_apply(location=False, rotation=True, scale=False)
 # gauge_glass (clear, 2mm above dial)
-cyl('gauge_glass', 0.030, 0.002, loc=(gx, gy+0.008, gz+0.008), rot=(math.radians(30),0,0), mat=glass, seg=48)
+cyl('gauge_glass', 0.029, 0.001, loc=(gx, gy+0.002, gz+0.002), rot=(math.radians(30),0,0), mat=glass, seg=48)
 
 # buttons: 18mm, 4mm chamfer, 2x2 grid in front of gauge, raised 6mm
 button_colors = [button_red, button_amber, button_green, button_black]
