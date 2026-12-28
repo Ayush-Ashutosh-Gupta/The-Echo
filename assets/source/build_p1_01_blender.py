@@ -368,38 +368,45 @@ box('panel_face', 0.188, 0.138, 0.001, loc=(cp_cx, cp_cy, face_z), mat=clay, bev
 gu, gv = 50, 18
 gx, gy = cp_cx + gu/1000.0, cp_cy + gv/1000.0
 gz = face_z
-tor('gauge_bezel', 0.0285, 0.0015, loc=(gx, gy, gz + 0.0025), mat=clay, seg=64)
-cyl('gauge_dial', 0.0265, 0.002, loc=(gx, gy, gz + 0.001), mat=clay, seg=48, bevel=BEVEL_W)
-# Ticks
+# B: bezel ring r30 depth6
+tor('gauge_bezel', 0.030, 0.003, loc=(gx, gy, gz + 0.003), mat=clay, seg=64)
+# dial face disc r27 recessed 2mm
+cyl('gauge_dial', 0.027, 0.002, loc=(gx, gy, gz - 0.002), mat=clay, seg=48, bevel=BEVEL_W)
+# Ticks: 20 radial bars 1.2x0.8x3mm, every 5th longer/wider
 tick_objs = []
 for k in range(20):
     angle_deg = -135 + k * 13.5
     angle_rad = math.radians(angle_deg)
-    is_major = (k % 4 == 0)
+    is_major = (k % 5 == 0)
     tlen = 0.0050 if is_major else 0.0030
     twid = 0.0018 if is_major else 0.0012
-    r_tip = 0.022
+    r_tip = 0.026
     r_base = r_tip - tlen
     cx_tick = gx + (r_base + tlen/2) * math.cos(angle_rad)
     cy_tick = gy + (r_base + tlen/2) * math.sin(angle_rad)
-    tz = gz + 0.003
-    o = box(f'_tick_{k}', twid, tlen, 0.002, loc=(cx_tick, cy_tick, tz), mat=clay, rot=(0, 0, -angle_deg))
+    tz = gz + 0.001
+    o = box(f'_tick_{k}', twid, tlen, 0.0008, loc=(cx_tick, cy_tick, tz), mat=clay, rot=(0, 0, -angle_deg))
     tick_objs.append(o)
-# Warning arc
+# Warning arc: red sector 250-310 deg
 arc_objs = []
-for k in range(10):
-    a = math.radians(90 + k * 4.5)
-    ax = gx + 0.023 * math.cos(a)
-    ay = gy + 0.023 * math.sin(a)
-    o = box(f'_arc_{k}', 0.002, 0.002, 0.002, loc=(ax, ay, gz + 0.003), mat=clay, rot=(0, 0, math.degrees(a)))
+for k in range(12):
+    a = math.radians(250 + k * 5.0)
+    ax = gx + 0.024 * math.cos(a)
+    ay = gy + 0.024 * math.sin(a)
+    o = box(f'_arc_{k}', 0.0025, 0.0025, 0.001, loc=(ax, ay, gz + 0.001), mat=clay, rot=(0, 0, math.degrees(a)))
     arc_objs.append(o)
-needle = box('gauge_needle', 0.0030, 0.0220, 0.0020, loc=(gx + 0.0055, gy + 0.0075, gz + 0.003), mat=clay, bevel=BEVEL_W)
+# Needle 24x1.6x1.2mm with counterweight
+needle = box('gauge_needle', 0.0016, 0.0240, 0.0012, loc=(gx, gy, gz + 0.001), mat=clay, bevel=BEVEL_W)
 needle.rotation_euler = (0, 0, math.radians(40))
 bpy.ops.object.transform_apply(location=False, rotation=True, scale=False)
+# counterweight
+box('gauge_needle_cw', 0.004, 0.004, 0.0012, loc=(gx - 0.006*math.cos(math.radians(40)), gy - 0.006*math.sin(math.radians(40)), gz + 0.001), mat=clay, bevel=BEVEL_W)
+# Centre pin r3 with dome r1.6
 cyl('gauge_pin', 0.0030, 0.004, loc=(gx, gy, gz + 0.004), mat=clay, seg=16)
-sph('gauge_pin_cap', 0.0035, loc=(gx, gy, gz + 0.0065), mat=clay, seg=16, subdiv=2)
-cyl('gauge_glass', 0.0300, 0.0015, loc=(gx, gy, gz + 0.0020), mat=clay, seg=48)
-tor('gauge_glass_rim', 0.0300, 0.0008, loc=(gx, gy, gz + 0.0020), mat=clay, seg=48)
+sph('gauge_pin_cap', 0.0016, loc=(gx, gy, gz + 0.0065), mat=clay, seg=16, subdiv=2)
+# Glass disc r28 x0.8mm, 3mm above face
+cyl('gauge_glass', 0.028, 0.0008, loc=(gx, gy, gz + 0.003), mat=clay, seg=48)
+tor('gauge_glass_rim', 0.028, 0.0004, loc=(gx, gy, gz + 0.003), mat=clay, seg=48)
 join_objects(tick_objs + arc_objs, 'gauge_ticks')
 
 # Buttons
@@ -577,15 +584,14 @@ def serum_target_names():
 
 def head_target_names():
     return set(o.name for o in bpy.context.scene.objects if o.type=='MESH' and
-               (o.name.startswith('head_') or o.name=='headrest' or o.name.startswith('hinge_') or
-                o.name.startswith('yoke_') or o.name.startswith('jaw_') or o.name.startswith('clamp_') or
-                o.name.startswith('arm_') or o.name.startswith('arm_pad')))
+               (o.name=='headrest' or o.name.startswith('hinge_') or
+                o.name.startswith('yoke_') or o.name.startswith('jaw_') or o.name.startswith('clamp_')))
 
 CLOSEUP_TARGETS = {
     'panel_close': panel_names(),
     'gauge_close': {'gauge_bezel','gauge_dial','gauge_ticks','gauge_needle','gauge_glass','gauge_glass_rim','gauge_pin','gauge_pin_cap'},
     'castor_close': set(o.name for o in bpy.context.scene.objects if o.type=='MESH' and o.name.startswith('castor_0')),
-    'vial_close': serum_target_names(),
+    'vial_close': set(o.name for o in bpy.context.scene.objects if o.type=='MESH' and (o.name in ('vial_wall_0','vial_inner_0','vial_bottom_0','vial_rim_0','vial_serum_0','vial_cap_0') or o.name.startswith('vial_rib_0') or o.name.startswith('vial_septum_0') or o.name.startswith('needle_0') or o.name.startswith('ring_holder_0'))),
     'buckle_close': set(o.name for o in bpy.context.scene.objects if o.type=='MESH' and o.name.startswith('lap_buckle_0')),
 }
 
@@ -598,32 +604,39 @@ view = None
 if '--view' in sys.argv:
     view = sys.argv[sys.argv.index('--view')+1]
 
-def frame_bbox(v, target_names, fov_deg=50):
+def frame_bbox(v, target_names, fov_deg=50, coverage=0.78):
     center, size = bbox_of(target_names)
     if center is None:
         return None, None, None
-    fov_rad = math.radians(fov_deg)
-    max_dim = max(size.x, size.y, size.z)
-    dist = (max_dim / (2 * math.tan(fov_rad / 2))) / 0.7
-    # Override for specific views
+    xs=[];ys=[];zs=[]
+    for name in target_names:
+        o = bpy.data.objects.get(name)
+        if not o: continue
+        for vv in o.bound_box:
+            wv = o.matrix_world @ Vector(vv)
+            xs.append(wv.x); ys.append(wv.y); zs.append(wv.z)
+    mn = Vector((min(xs),min(ys),min(zs)))
+    mx = Vector((max(xs),max(ys),max(zs)))
+    print(f"TARGET {v}: {sorted(target_names)[:3]}... (n={len(target_names)})")
+    print(f"BBOX_MIN {v}: ({mn.x:.4f}, {mn.y:.4f}, {mn.z:.4f})")
+    print(f"BBOX_MAX {v}: ({mx.x:.4f}, {mx.y:.4f}, {mx.z:.4f})")
+    print(f"BBOX_SIZE {v}: {size.x:.4f} x {size.y:.4f} x {size.z:.4f}")
+
+    # Lens per view
     if v == 'panel_close':
         cam.data.lens = 35
-        dist = (max(size.x, size.y) / (2 * math.tan(math.radians(35) / 2))) / 0.8
     elif v == 'gauge_close':
         cam.data.lens = 50
-        dist = 0.060
-    elif v == 'castor_close':
-        cam.data.lens = 50
-        dist = 0.170
-    elif v == 'vial_close':
-        cam.data.lens = 50
-        dist = (max(size.x, size.y, size.z) / (2 * math.tan(math.radians(50) / 2))) / 0.7
-    elif v == 'buckle_close':
-        cam.data.lens = 50
-        dist = 0.250
     else:
         cam.data.lens = 50
 
+    aspect = 1600.0/1000.0
+    fov_v = 2*math.atan((36.0/aspect)/(2*cam.data.lens))
+    max_dim = max(size.x, size.y, size.z)
+    # Distance for desired coverage
+    dist = max_dim / (2 * coverage * math.tan(fov_v / 2))
+
+    # View direction per view (hero views fit whole chair ~1.3m tall)
     if v == 'panel_close':
         d = Vector((0, 0, 1))
     elif v == 'gauge_close':
@@ -635,26 +648,45 @@ def frame_bbox(v, target_names, fov_deg=50):
     elif v == 'buckle_close':
         d = Vector((0.5, 0.5, 0.3)).normalized()
     elif v == 'hero_front':
-        d = Vector((0.85, 1.0, 0.45)).normalized(); dist = 1.2
+        d = Vector((0.85, 1.0, 0.45)).normalized(); dist = 3.0
     elif v == 'seat_straps':
-        d = Vector((0.4, 0.8, 0.6)).normalized(); dist = 1.2
+        d = Vector((0.4, 0.8, 0.6)).normalized(); dist = 1.5
     elif v == 'head_clamp':
-        d = Vector((0.1, 0.9, 0.05)).normalized(); dist = 1.2
+        d = Vector((0.1, 0.9, 0.05)).normalized()
     elif v == 'serum_rig':
-        d = Vector((0.0, -0.906, 0.423)).normalized(); dist = 1.2
+        d = Vector((0.0, -0.906, 0.423)).normalized(); dist = 1.5
     elif v == 'control_panel':
         d = Vector((0, 0, 1.5)).normalized(); dist = 1.2
     elif v == 'base_wheels':
-        d = Vector((0.85, 0.9, 0.25)).normalized(); dist = 1.2
+        d = Vector((0.85, 0.9, 0.25)).normalized(); dist = 3.0
     elif v == 'hero_dark':
-        d = Vector((-0.8, 1.0, 0.35)).normalized(); dist = 1.2
+        d = Vector((-0.8, 1.0, 0.35)).normalized(); dist = 3.0
     else:
         d = Vector((0.5, 0.5, 0.5)).normalized()
+
+    # Hero views: fit whole chair 1.25-1.40m tall with 8% margin
+    if v in ('hero_front','hero_dark','base_wheels'):
+        whole = set(o.name for o in bpy.context.scene.objects if o.type=='MESH' and o.name != 'floor')
+        wc, ws = bbox_of(whole)
+        if ws is not None:
+            wmax = max(ws.x, ws.y, ws.z)
+            # target height ~1.3m -> distance for 8% margin (coverage 0.92)
+            dist = wmax / (2 * 0.92 * math.tan(fov_v / 2))
+            if v == 'hero_front':
+                d = Vector((0.85, 1.0, 0.45)).normalized()
+            elif v == 'hero_dark':
+                d = Vector((-0.8, 1.0, 0.35)).normalized()
+            elif v == 'base_wheels':
+                d = Vector((0.85, 0.9, 0.25)).normalized()
 
     cam.location = center + d * dist
     cam.rotation_euler = (center - cam.location).to_track_quat('-Z', 'Y').to_euler()
     bpy.context.view_layer.update()
-    print(f"CAM_DISTANCE {v}: {dist:.4f} m, bbox={size.x:.3f}x{size.y:.3f}x{size.z:.3f}")
+    # Projected coverage
+    proj = max_dim / (2 * dist * math.tan(fov_v / 2))
+    print(f"CAM_LOC {v}: ({cam.location.x:.4f}, {cam.location.y:.4f}, {cam.location.z:.4f})")
+    print(f"CAM_DIST {v}: {dist:.4f} m")
+    print(f"COVERAGE {v}: {proj:.3f}")
     return center, size, dist
 
 def render_view(v):
@@ -691,7 +723,7 @@ def render_view(v):
             if v == 'gauge_close':
                 rake.data.energy = 0.014
             elif v == 'vial_close':
-                rake.data.energy = 0.5
+                rake.data.energy = 2.0
             else:
                 rake.data.energy = 0.05
             rake.data.shadow_soft_size = 0.005
@@ -724,6 +756,8 @@ def render_view(v):
         bpy.ops.object.light_add(type='POINT', location=(center.x + 0.15, center.y, center.z + 0.15))
         rake = bpy.context.active_object
         if v == 'serum_rig':
+            rake.data.energy = 4.0
+        elif v in ('head_clamp','hero_front','hero_dark'):
             rake.data.energy = 4.0
         else:
             rake.data.energy = 0.8
@@ -819,8 +853,22 @@ if floaters:
 else:
     print("  (none)")
 
-# Export GLB
-bpy.ops.export_scene.gltf(filepath=MODEL, export_format='GLB', export_draco_mesh_compression_enable=False, use_selection=False)
+# Remove floor before export (GLB must not contain floor/backdrop/ground)
+floor_obj = bpy.data.objects.get('floor')
+if floor_obj is not None:
+    bpy.data.objects.remove(floor_obj, do_unlink=True)
+
+# Print mesh names of exported GLB
+print("GLB_MESH_NAMES:")
+for o in bpy.context.scene.objects:
+    if o.type == 'MESH':
+        print(f"  {o.name}")
+print("GLB_MESH_COUNT:", len([o for o in bpy.context.scene.objects if o.type=='MESH']))
+
+# Export GLB (selection = all remaining meshes)
+bpy.ops.object.select_all(action='SELECT')
+bpy.ops.export_scene.gltf(filepath=MODEL, export_format='GLB', export_draco_mesh_compression_enable=False, use_selection=True)
+bpy.ops.object.select_all(action='DESELECT')
 tris = 0
 for o in bpy.context.scene.objects:
     if o.type == 'MESH':
