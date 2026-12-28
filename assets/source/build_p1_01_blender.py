@@ -371,16 +371,16 @@ def add_light(name, typ, loc, energy, color=(1,1,1)):
     data.energy = energy; data.color = color
     obj = bpy.data.objects.new(name, data); bpy.context.collection.objects.link(obj)
     obj.location = loc; return obj
-key = add_light('key', 'AREA', (2.5,2.0,2.0), 600, (1,0.97,0.92)); key.data.size = 1.2
-fill = add_light('fill', 'AREA', (-2.0,1.0,1.5), 200, (0.9,0.95,1.0)); fill.data.size = 1.5
-rim = add_light('rim', 'AREA', (0,2.5,-2.0), 400, (1,1,1)); rim.data.size = 0.8
+key = add_light('key', 'AREA', (2.5,2.0,2.0), 450, (1,0.97,0.92)); key.data.size = 1.2
+fill = add_light('fill', 'AREA', (-2.0,1.0,1.5), 120, (0.9,0.95,1.0)); fill.data.size = 1.5
+rim = add_light('rim', 'AREA', (0,2.5,-2.0), 350, (1,1,1)); rim.data.size = 0.8
 
 world = bpy.context.scene.world; world.use_nodes = True
 wn = world.node_tree
 for n in list(wn.nodes): wn.nodes.remove(n)
 bg = wn.nodes.new('ShaderNodeBackground'); outw = wn.nodes.new('ShaderNodeOutputWorld')
 bg.inputs['Color'].default_value = (0.02,0.02,0.025,1)
-bg.inputs['Strength'].default_value = 0.3
+bg.inputs['Strength'].default_value = 0.2
 wn.links.new(bg.outputs['Background'], outw.inputs['Surface'])
 
 cam_data = bpy.data.cameras.new('camera'); cam_data.type = 'PERSP'; cam_data.angle = math.radians(32)
@@ -511,12 +511,12 @@ def render_view(v):
     center,r,size = frame_target(tn, v)
     if v == 'hero_dark':
         world.node_tree.nodes['Background'].inputs['Color'].default_value = (0.02,0.02,0.025,1)
-        world.node_tree.nodes['Background'].inputs['Strength'].default_value = 0.3
-        key.data.energy = 600; fill.data.energy = 200; rim.data.energy = 400
+        world.node_tree.nodes['Background'].inputs['Strength'].default_value = 0.2
+        key.data.energy = 450; fill.data.energy = 120; rim.data.energy = 350
     else:
         world.node_tree.nodes['Background'].inputs['Color'].default_value = (0.02,0.02,0.025,1)
-        world.node_tree.nodes['Background'].inputs['Strength'].default_value = 0.3
-        key.data.energy = 600; fill.data.energy = 200; rim.data.energy = 400
+        world.node_tree.nodes['Background'].inputs['Strength'].default_value = 0.2
+        key.data.energy = 450; fill.data.energy = 120; rim.data.energy = 350
     x0,x1,y0,y1 = project_corners(center, size)
     cov_x = x1-x0; cov_y = y1-y0
     print('VIEW', v, 'cov_x', round(cov_x,3), 'cov_y', round(cov_y,3), 'longest', round(max(cov_x,cov_y),3), 'center_ndc', (round((x0+x1)/2,3),round((y0+y1)/2,3)))
