@@ -517,13 +517,23 @@ def render_view(v):
         tn = set(o.name for o in chair_meshes())
     center,r,size = frame_target(tn, v)
     if v == 'hero_dark':
-        world.node_tree.nodes['Background'].inputs['Color'].default_value = (0.02,0.02,0.025,1)
-        world.node_tree.nodes['Background'].inputs['Strength'].default_value = 0.2
-        key.data.energy = 450; fill.data.energy = 120; rim.data.energy = 350
+        world.node_tree.nodes['Background'].inputs['Color'].default_value = (0.005,0.005,0.008,1)
+        world.node_tree.nodes['Background'].inputs['Strength'].default_value = 0.15
+        key.data.energy = 550; fill.data.energy = 150; rim.data.energy = 400
+        try: rim2.data.energy = 0
+        except: pass
+    elif v == 'serum_rig':
+        world.node_tree.nodes['Background'].inputs['Color'].default_value = (0.005,0.005,0.008,1)
+        world.node_tree.nodes['Background'].inputs['Strength'].default_value = 0.15
+        key.data.energy = 350; fill.data.energy = 100; rim.data.energy = 250
+        try: rim2.data.energy = 900
+        except: pass
     else:
-        world.node_tree.nodes['Background'].inputs['Color'].default_value = (0.02,0.02,0.025,1)
-        world.node_tree.nodes['Background'].inputs['Strength'].default_value = 0.2
-        key.data.energy = 450; fill.data.energy = 120; rim.data.energy = 350
+        world.node_tree.nodes['Background'].inputs['Color'].default_value = (0.005,0.005,0.008,1)
+        world.node_tree.nodes['Background'].inputs['Strength'].default_value = 0.15
+        key.data.energy = 550; fill.data.energy = 150; rim.data.energy = 400
+        try: rim2.data.energy = 0
+        except: pass
     x0,x1,y0,y1 = project_corners(center, size)
     cov_x = x1-x0; cov_y = y1-y0
     print('VIEW', v, 'cov_x', round(cov_x,3), 'cov_y', round(cov_y,3), 'longest', round(max(cov_x,cov_y),3), 'center_ndc', (round((x0+x1)/2,3),round((y0+y1)/2,3)))
