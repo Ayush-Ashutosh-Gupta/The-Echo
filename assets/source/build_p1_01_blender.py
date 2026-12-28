@@ -250,7 +250,7 @@ def make_steel(name):
     link(nt, bsdf.outputs['BSDF'], out.inputs['Surface'])
     bsdf.inputs['Base Color'].default_value = (0.72, 0.72, 0.74, 1)
     bsdf.inputs['Metallic'].default_value = 1.0
-    bsdf.inputs['Roughness'].default_value = 0.35
+    bsdf.inputs['Roughness'].default_value = 0.6
     return mat
 
 def make_leather(name):
@@ -269,6 +269,143 @@ matte_black = make_matte_black('matte_black')
 steel = make_steel('steel')
 leather = make_leather('leather')
 
+def make_glass(name):
+    mat = bpy.data.materials.new(name); mat.use_nodes = True
+    nt = mat.node_tree
+    for n in list(nt.nodes): nt.nodes.remove(n)
+    bsdf = nt.nodes.new('ShaderNodeBsdfPrincipled')
+    out = nt.nodes.new('ShaderNodeOutputMaterial')
+    nt.links.new(bsdf.outputs['BSDF'], out.inputs['Surface'])
+    bsdf.inputs['Base Color'].default_value = (0.95, 0.97, 1.0, 1)
+    bsdf.inputs['Metallic'].default_value = 0.0
+    bsdf.inputs['Roughness'].default_value = 0.03
+    bsdf.inputs['Transmission Weight'].default_value = 1.0
+    bsdf.inputs['IOR'].default_value = 1.45
+    return mat
+
+def make_serum(name):
+    mat = bpy.data.materials.new(name); mat.use_nodes = True
+    nt = mat.node_tree
+    for n in list(nt.nodes): nt.nodes.remove(n)
+    bsdf = nt.nodes.new('ShaderNodeBsdfPrincipled')
+    out = nt.nodes.new('ShaderNodeOutputMaterial')
+    nt.links.new(bsdf.outputs['BSDF'], out.inputs['Surface'])
+    bsdf.inputs['Base Color'].default_value = (0.75, 0.05, 0.08, 1)
+    bsdf.inputs['Metallic'].default_value = 0.0
+    bsdf.inputs['Roughness'].default_value = 0.05
+    bsdf.inputs['Transmission Weight'].default_value = 0.3
+    return mat
+
+glass = make_glass('glass')
+serum = make_serum('serum')
+
+# ---------------------------------------------------------------- textures (generated with numpy, saved via bpy image)
+import numpy as np
+os.makedirs(os.path.join(ROOT, 'assets', 'textures', 'part-1'), exist_ok=True)
+TEXDIR = os.path.join(ROOT, 'assets', 'textures', 'part-1')
+
+def np_to_bpy_image(arr, name, filepath):
+    # arr: (H,W,3) or (H,W,4) float 0-1
+    h, w = arr.shape[0], arr.shape[1]
+    if arr.shape[2] == 3:
+        a = np.concatenate([arr, np.ones((h,w,1), dtype=np.float32)], axis=2)
+    else:
+        a = arr.astype(np.float32)
+    img = bpy.data.images.new(name, width=w, height=h, alpha=True)
+    img.pixels[:] = a.flatten().tolist()
+    img.filepath_raw = filepath
+    img.file_format = 'PNG'
+    img.save()
+    return img
+
+def make_image_material(name, img):
+    mat = bpy.data.materials.new(name); mat.use_nodes = True
+    nt = mat.node_tree
+    for n in list(nt.nodes): nt.nodes.remove(n)
+    tex = nt.nodes.new('ShaderNodeTexImage')
+    tex.image = img
+    bsdf = nt.nodes.new('ShaderNodeBsdfPrincipled')
+    out = nt.nodes.new('ShaderNodeOutputMaterial')
+    nt.links.new(tex.outputs['Color'], bsdf.inputs['Base Color'])
+    nt.links.new(bsdf.outputs['BSDF'], out.inputs['Surface'])
+    bsdf.inputs['Roughness'].default_value = 0.4
+    return mat
+
+# Gauge face 1024x1024
+gf = np.ones((1024,1024,3), dtype=np.float32) * 0.30
+cx, cy = 512, 512
+# thin black rim
+rr = np.sqrt((np.arange(1024)[:,None]-cx)**2 + (np.arange(1024)[None,:]-cy)**2)
+rim_mask = (rr > 480) & (rr < 500)
+gf[rim_mask] = [0,0,0]
+# 20 ticks over 240 deg sweep (-120 to +120)
+for k in range(20):
+    ang = np.deg2rad(-120 + k*12.6316)
+    is_major = (k % 5 == 0)
+    tlen = 40 if is_major else 22
+    twid = 6 if is_major else 3
+    for step in range(tlen):
+        r = 470 - step
+        for w in range(-twid//2, twid//2+1):
+            x = int(cx + r*np.cos(ang) + w*np.cos(ang+np.pi/2))
+            y = int(cy + r*np.sin(ang) + w*np.sin(ang+np.pi/2))
+            if 0 <= x < 1024 and 0 <= y < 1024:
+                gf[y, x] = [0,0,0]
+# red warning arc: 240-300 deg (approx), radius ~440
+for deg in range(240, 301):
+    for r in range(435, 446):
+        a = np.deg2rad(deg)
+        x = int(cx + r*np.cos(a)); y = int(cy + r*np.sin(a))
+        if 0 <= x < 1024 and 0 <= y < 1024:
+            gf[y, x] = [0.85, 0.1, 0.1]
+# needle at 40 deg
+for step in range(420):
+    r = step
+    a = np.deg2rad(40)
+    x = int(cx + r*np.cos(a)); y = int(cy + r*np.sin(a))
+    for w in range(-4, 5):
+        xx = int(x + w*np.cos(a+np.pi/2)); yy = int(y + w*np.sin(a+np.pi/2))
+        if 0 <= xx < 1024 and 0 <= yy < 1024:
+            gf[yy, xx] = [0,0,0]
+# centre hub
+hub_mask = rr < 28
+gf[hub_mask] = [0.2,0.2,0.2]
+# save
+_gf_path = os.path.join(TEXDIR, 'gauge_face.png')
+gauge_img = np_to_bpy_image(gf, 'gauge_face', _gf_path)
+gauge_mat = make_image_material('gauge_face_mat', gauge_img)
+
+# Readout 512x256 seven-seg 118 teal on black
+ro = np.zeros((256,512,3), dtype=np.float32)
+# simple seven-seg digit drawing helper
+def seg_rect(img, x0, y0, w, h, color):
+    x0=int(x0); y0=int(y0); w=int(w); h=int(h)
+    for yy in range(y0, min(y0+h, img.shape[0])):
+        for xx in range(x0, min(x0+w, img.shape[1])):
+            img[yy, xx] = color
+DIGIT_SEGS = {
+ '1': ['ur','lr'],
+ '8': ['top','mid','bot','ul','ur','ll','lr'],
+ '8b': ['top','mid','bot','ul','ur','ll','lr'],
+}
+def draw_digit(img, cx, cy, digit, color, scale=1.0):
+    # segments: top, mid, bot (horizontal), ul, ur, ll, lr (vertical)
+    sw = int(14*scale); sh = int(4*scale); th = int(40*scale); tw = int(24*scale)
+    # horizontal top
+    if digit in '02356789': seg_rect(img, cx-tw//2, cy+th//2, tw, sh, color)
+    if digit in '2345689': seg_rect(img, cx-tw//2, cy-sh//2, tw, sh, color)
+    if digit in '0235689': seg_rect(img, cx-tw//2, cy-th//2-sh, tw, sh, color)
+    # verticals
+    if digit in '045689': seg_rect(img, cx-tw//2, cy, sh, th//2, color)
+    if digit in '02356789': seg_rect(img, cx+tw//2-sh, cy, sh, th//2, color)
+    if digit in '0268': seg_rect(img, cx-tw//2, cy-th//2, sh, th//2, color)
+    if digit in '013456789': seg_rect(img, cx+tw//2-sh, cy-th//2, sh, th//2, color)
+for j, d in enumerate('118'):
+    draw_digit(ro, 90 + j*150, 128, d, (0.2,0.9,0.85), scale=1.6)
+_ro_path = os.path.join(TEXDIR, 'readout_118.png')
+readout_img = np_to_bpy_image(ro, 'readout_118', _ro_path)
+readout_mat = make_image_material('readout_118_mat', readout_img)
+
 # ---------------------------------------------------------------- lighting (reduced key, no clipping)
 def add_light(name, typ, loc, energy, color=(1,1,1), size=1.0):
     bpy.ops.object.light_add(type=typ, location=loc)
@@ -279,18 +416,30 @@ def add_light(name, typ, loc, energy, color=(1,1,1), size=1.0):
     return l
 
 # Key sun: reduced energy
-key = add_light('key', 'SUN', (4.0, 3.0, 2.0), 0.08, (1,1,1))
+key = add_light('key', 'SUN', (4.0, 3.0, 2.0), 0.05, (1,1,1))
 # Soft fill: 20%
 fill = add_light('fill', 'AREA', (-3.0, 2.0, 2.0), 0.06, (1,1,1), size=3.0)
-# Rim light from behind
-rim = add_light('rim', 'AREA', (0, -4.0, 2.0), 0.15, (1,1,1), size=2.0)
+# Rim light from behind (stronger so black frame separates from backdrop)
+rim = add_light('rim', 'AREA', (0, -4.0, 2.5), 0.10, (1,1,1), size=2.5)
 
 world = bpy.context.scene.world; world.use_nodes = True
 wn = world.node_tree
 for n in list(wn.nodes): wn.nodes.remove(n)
-bg = wn.nodes.new('ShaderNodeBackground'); outw = wn.nodes.new('ShaderNodeOutputWorld')
-bg.inputs['Color'].default_value = (0.5,0.5,0.5,1)
-bg.inputs['Strength'].default_value = 0.15
+# Seamless dark grey gradient backdrop (no horizon line)
+texc = wn.nodes.new('ShaderNodeTexCoord')
+grad = wn.nodes.new('ShaderNodeTexGradient')
+ramp = wn.nodes.new('ShaderNodeValToRGB')
+bg = wn.nodes.new('ShaderNodeBackground')
+outw = wn.nodes.new('ShaderNodeOutputWorld')
+grad.gradient_type = 'LINEAR'
+ramp.color_ramp.elements[0].position = 0.0
+ramp.color_ramp.elements[0].color = (0.10, 0.10, 0.10, 1)
+ramp.color_ramp.elements[1].position = 1.0
+ramp.color_ramp.elements[1].color = (0.20, 0.20, 0.20, 1)
+wn.links.new(texc.outputs['Generated'], grad.inputs['Vector'])
+wn.links.new(grad.outputs['Fac'], ramp.inputs['Fac'])
+wn.links.new(ramp.outputs['Color'], bg.inputs['Color'])
+bg.inputs['Strength'].default_value = 1.0
 wn.links.new(bg.outputs['Background'], outw.inputs['Surface'])
 
 # ---------------------------------------------------------------- base geometry
@@ -303,6 +452,7 @@ for i in range(NLEGS):
     sph(f'leg_tip_{i}', 0.016, loc=(x,y,0.115), mat=matte_black, seg=24, subdiv=1)
     # Castor rebuilt
     axdir = (math.cos(ang+math.pi/2), math.sin(ang+math.pi/2), 0)
+    box(f'swivel_plate_{i}', 0.030, 0.030, 0.008, loc=(x,y,0.099), mat=steel, bevel=BEVEL_W)
     sph(f'swivel_dome_{i}', 0.018, loc=(x,y,0.095), mat=steel, seg=24, subdiv=1)
     cyl(f'swivel_stem_{i}', 0.005, 0.020, loc=(x,y,0.105), mat=steel, seg=16)
     box(f'swivel_collar_{i}', 0.012, 0.008, 0.012, loc=(x,y,0.098), mat=matte_black, bevel=BEVEL_W)
@@ -310,8 +460,10 @@ for i in range(NLEGS):
     for sgn in (-1, 1):
         off = sgn*0.028
         px = x + off*axdir[0]; py = y + off*axdir[1]
-        tube(f'castor_{i}_fork_{sgn}', (px, py, 0.091), (px, py, 0.050), r=0.005, mat=matte_black, seg=24)
-        tube(f'castor_{i}_forklow_{sgn}', (px, py, 0.050), (px, py, 0.0375), r=0.005, mat=matte_black, seg=24)
+        # curved fork: crown -> mid (angled outward) -> axle
+        mx = x + off*axdir[0]*1.4; my = y + off*axdir[1]*1.4
+        tube(f'castor_{i}_fork_{sgn}a', (px, py, 0.091), (mx, my, 0.065), r=0.005, mat=matte_black, seg=24)
+        tube(f'castor_{i}_fork_{sgn}b', (mx, my, 0.065), (px, py, 0.0375), r=0.005, mat=matte_black, seg=24)
     for sgn in (-1, 1):
         off = sgn*0.028
         px = x + off*axdir[0]; py = y + off*axdir[1]
@@ -342,23 +494,27 @@ box('seat_frame', 0.56, 0.54, 0.035, loc=(0,0,0.4525), mat=matte_black, bevel=BE
 box('seat_pad', 0.60, 0.58, 0.09, loc=(0,0,0.515), mat=leather, bevel=BEVEL_W, subdiv=2)
 
 # ---------------------------------------------------------------- back and head
-# Back shell: curved surface (cylinder segment)
-bpy.ops.mesh.primitive_cylinder_add(radius=0.35, depth=0.70, location=(0,-0.28,0.85), vertices=24)
+# Back: curved shell 0.50 x 0.56 x 0.06, rounded top edge 20mm
+bpy.ops.mesh.primitive_cylinder_add(radius=0.25, depth=0.56, location=(0,-0.28,0.85), vertices=24)
 back_shell = bpy.context.active_object; back_shell.name='back_shell'
-back_shell.scale = (1.0, 0.28, 1.0)
+back_shell.scale = (1.0, 0.12, 1.0)
 bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
 if back_shell.data.materials: back_shell.data.materials.clear()
 back_shell.data.materials.append(matte_black)
-# Leather pad: quilted
-box('back_pad', 0.62, 0.012, 0.70, loc=(0,-0.268,0.85), mat=leather, bevel=0.015, subdiv=2)
-# Quilt seams
-for i in range(5):
-    z = 0.55 + i * 0.12
-    tube(f'quilt_seam_{i}', (-0.28, -0.26, z), (0.28, -0.26, z), r=0.002, mat=matte_black, seg=12)
+# rounded top edge via bevel already via scale; add a top cap box
+box('back_top_cap', 0.50, 0.06, 0.02, loc=(0, -0.28, 1.13), mat=matte_black, bevel=0.020, subdiv=2)
+# Quilted leather pad 0.46 x 0.50 x 0.03 on front face
+box('back_pad', 0.46, 0.03, 0.50, loc=(0, -0.25, 0.85), mat=leather, bevel=0.015, subdiv=2)
+# Quilt grid 6 x 5 shallow grooves
+for i in range(6):
+    for j in range(5):
+        xg = -0.20 + i * 0.08
+        zg = 0.62 + j * 0.10
+        tube(f'quilt_groove_{i}_{j}_h', (xg-0.03, -0.235, zg), (xg+0.03, -0.235, zg), r=0.001, mat=matte_black, seg=8)
 # Hinge blocks
 for hx in (-0.17, 0.17):
-    box(f'hinge_block_{hx}', 0.04, 0.04, 0.04, loc=(hx, -0.28, 1.28), mat=matte_black, bevel=BEVEL_W)
-tube('hinge_pin', (-0.17, -0.28, 1.28), (0.17, -0.28, 1.28), r=0.005, mat=steel, seg=16)
+    box(f'hinge_block_{hx}', 0.04, 0.04, 0.04, loc=(hx, -0.28, 1.10), mat=matte_black, bevel=BEVEL_W)
+tube('hinge_pin', (-0.17, -0.28, 1.10), (0.17, -0.28, 1.10), r=0.005, mat=steel, seg=16)
 # Headrest: 0.30 x 0.18 x 0.09 on posts
 box('headrest', 0.30, 0.18, 0.09, loc=(0, -0.28, 1.28), mat=leather, bevel=0.04, subdiv=2)
 # Posts supporting headrest
@@ -404,101 +560,48 @@ box('panel_face', 0.188, 0.138, 0.001, loc=(cp_cx, cp_cy, face_z), mat=clay, bev
 gu, gv = 50, 18
 gx, gy = cp_cx + gu/1000.0, cp_cy + gv/1000.0
 gz = face_z
-# B: bezel ring r30 depth6
-tor('gauge_bezel', 0.030, 0.003, loc=(gx, gy, gz + 0.003), mat=clay, seg=64)
-# dial face disc r27 recessed 2mm
+# Bezel ring r30 depth6
+tor('gauge_bezel', 0.030, 0.003, loc=(gx, gy, gz + 0.003), mat=steel, seg=64)
+# Dial disc r27 (texture mapped)
 cyl('gauge_dial', 0.027, 0.002, loc=(gx, gy, gz - 0.002), mat=clay, seg=48, bevel=BEVEL_W)
-# Ticks: 20 radial bars 1.2x0.8x3mm, every 5th longer/wider
-tick_objs = []
-for k in range(20):
-    angle_deg = -135 + k * 13.5
-    angle_rad = math.radians(angle_deg)
-    is_major = (k % 5 == 0)
-    tlen = 0.0050 if is_major else 0.0030
-    twid = 0.0018 if is_major else 0.0012
-    r_tip = 0.026
-    r_base = r_tip - tlen
-    cx_tick = gx + (r_base + tlen/2) * math.cos(angle_rad)
-    cy_tick = gy + (r_base + tlen/2) * math.sin(angle_rad)
-    tz = gz + 0.001
-    o = box(f'_tick_{k}', twid, tlen, 0.0008, loc=(cx_tick, cy_tick, tz), mat=clay, rot=(0, 0, -angle_deg))
-    tick_objs.append(o)
-# Warning arc: red sector 250-310 deg
-arc_objs = []
-for k in range(12):
-    a = math.radians(250 + k * 5.0)
-    ax = gx + 0.024 * math.cos(a)
-    ay = gy + 0.024 * math.sin(a)
-    o = box(f'_arc_{k}', 0.0025, 0.0025, 0.001, loc=(ax, ay, gz + 0.001), mat=clay, rot=(0, 0, math.degrees(a)))
-    arc_objs.append(o)
-# Needle 24x1.6x1.2mm with counterweight
-needle = box('gauge_needle', 0.0016, 0.0240, 0.0012, loc=(gx, gy, gz + 0.001), mat=clay, bevel=BEVEL_W)
-needle.rotation_euler = (0, 0, math.radians(40))
-bpy.ops.object.transform_apply(location=False, rotation=True, scale=False)
-# counterweight
-box('gauge_needle_cw', 0.004, 0.004, 0.0012, loc=(gx - 0.006*math.cos(math.radians(40)), gy - 0.006*math.sin(math.radians(40)), gz + 0.001), mat=clay, bevel=BEVEL_W)
-# Centre pin r3 with dome r1.6
-cyl('gauge_pin', 0.0030, 0.004, loc=(gx, gy, gz + 0.004), mat=clay, seg=16)
-sph('gauge_pin_cap', 0.0016, loc=(gx, gy, gz + 0.0065), mat=clay, seg=16, subdiv=2)
+# Texture plane filling the dial face
+bpy.ops.mesh.primitive_plane_add(size=0.054, location=(gx, gy, gz + 0.0005))
+plane = bpy.context.active_object; plane.name='gauge_face_plane'
+plane.data.materials.append(gauge_mat)
 # Glass disc r28 x0.8mm, 3mm above face
-cyl('gauge_glass', 0.028, 0.0008, loc=(gx, gy, gz + 0.003), mat=clay, seg=48)
-tor('gauge_glass_rim', 0.028, 0.0004, loc=(gx, gy, gz + 0.003), mat=clay, seg=48)
-join_objects(tick_objs + arc_objs, 'gauge_ticks')
+cyl('gauge_glass', 0.028, 0.0008, loc=(gx, gy, gz + 0.003), mat=glass, seg=48)
+tor('gauge_glass_rim', 0.028, 0.0004, loc=(gx, gy, gz + 0.003), mat=steel, seg=48)
+# Centre pin
+cyl('gauge_pin', 0.0030, 0.004, loc=(gx, gy, gz + 0.004), mat=steel, seg=16)
 
-# Buttons
-button_names = ['button_red', 'button_amber', 'button_black']
-for i, bu in enumerate((-70, -45, -20)):
+# Buttons: four cylinders radius 9mm, 4mm proud, 1mm bevel, in a row
+for i, bu in enumerate((-75, -50, -25, 0)):
     bv = -38
     bx, by = cp_cx + bu/1000.0, cp_cy + bv/1000.0
     bz = face_z
-    cyl(f'button_pocket_{i}', 0.0115, 0.002, loc=(bx, by, bz - 0.001), mat=clay, seg=24)
-    cyl(button_names[i], 0.0090, 0.006, loc=(bx, by, bz + 0.003), mat=clay, seg=24, bevel=BEVEL_W)
-    sph(f'button_dome_{i}', 0.0090, loc=(bx, by, bz + 0.0065), mat=clay, seg=20, subdiv=1)
+    cyl(f'button_{i}', 0.0090, 0.004, loc=(bx, by, bz + 0.004), mat=clay, seg=24, bevel=0.001)
 
-# Toggles
-for i, tu in enumerate((0, 16)):
+# Toggles: two lever toggles with 12mm lever on 4mm base
+for i, tu in enumerate((20, 40)):
     tv = -38
     tx, ty = cp_cx + tu/1000.0, cp_cy + tv/1000.0
     tz = face_z
-    box(f'toggle_base_{i}', 0.012, 0.010, 0.002, loc=(tx, ty, tz - 0.001), mat=clay, bevel=BEVEL_W)
-    lever = cyl(f'toggle_lever_{i}', 0.0022, 0.014, loc=(tx, ty, tz + 0.008), mat=clay, seg=16)
+    box(f'toggle_base_{i}', 0.012, 0.010, 0.004, loc=(tx, ty, tz + 0.002), mat=clay, bevel=BEVEL_W)
+    lever = cyl(f'toggle_lever_{i}', 0.0022, 0.012, loc=(tx, ty, tz + 0.010), mat=clay, seg=16)
     lever.rotation_euler = (math.radians(20), 0, 0)
     bpy.ops.object.transform_apply(location=False, rotation=True, scale=False)
-    sph(f'toggle_ball_{i}', 0.0030, loc=(tx, ty + 0.003, tz + 0.016), mat=clay, seg=16, subdiv=1)
 
-# Readout
+# Readout window with texture
 ru, rv = 50, -45
 rx, ry = cp_cx + ru/1000.0, cp_cy + rv/1000.0
 rz = face_z
 box('readout_bezel', 0.042, 0.022, 0.003, loc=(rx, ry, rz - 0.0015), mat=clay, bevel=BEVEL_W)
 box('readout_pocket', 0.040, 0.020, 0.003, loc=(rx, ry, rz - 0.001), mat=clay, bevel=BEVEL_W)
-readout_objs = []
-def seven_seg_digit(cx, cy, cz, digit):
-    segs = []
-    w, h = 0.009, 0.016
-    t = 0.002
-    gap = 0.0015
-    hh = h / 2
-    if digit in ('0','2','3','5','6','7','8','9'):
-        segs.append(box('_s', w, t, 0.001, loc=(cx, cy, cz + hh + gap), mat=clay))
-    if digit in ('2','3','4','5','6','8','9'):
-        segs.append(box('_s', w, t, 0.001, loc=(cx, cy, cz), mat=clay))
-    if digit in ('0','2','3','5','6','8','9'):
-        segs.append(box('_s', w, t, 0.001, loc=(cx, cy, cz - hh - gap), mat=clay))
-    if digit in ('0','4','5','6','8','9'):
-        segs.append(box('_s', t, t, hh - gap, loc=(cx - w/2, cy, cz + hh/2 + gap/2), mat=clay))
-    if digit in ('0','1','2','3','4','7','8','9'):
-        segs.append(box('_s', t, t, hh - gap, loc=(cx + w/2, cy, cz + hh/2 + gap/2), mat=clay))
-    if digit in ('0','2','6','8'):
-        segs.append(box('_s', t, t, hh - gap, loc=(cx - w/2, cy, cz - hh/2 - gap/2), mat=clay))
-    if digit in ('0','1','3','4','5','6','7','8','9'):
-        segs.append(box('_s', t, t, hh - gap, loc=(cx + w/2, cy, cz - hh/2 - gap/2), mat=clay))
-    return segs
-for j, d in enumerate('118'):
-    dx = rx - 0.012 + j * 0.014
-    segs = seven_seg_digit(dx, ry, rz + 0.001, d)
-    readout_objs.extend(segs)
-join_objects(readout_objs, 'readout')
+bpy.ops.mesh.primitive_plane_add(size=0.01, location=(rx, ry, rz + 0.0005))
+rp = bpy.context.active_object; rp.name='readout_plane'
+rp.scale = (3.8, 1.9, 1.0)
+bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
+rp.data.materials.append(readout_mat)
 
 print("PANEL_UV_REPORT:")
 print(f"  gauge_bezel: u={gu} v={gv}")
@@ -522,12 +625,15 @@ tube('rack_bottom', (-0.18, rack_y, rack_z-0.23), (0.18, rack_y, rack_z-0.23), r
 for i in range(3):
     x = -0.18 + i*0.18
     # Vial wall: annulus (outer cylinder)
-    cyl(f'vial_wall_{i}', 0.0190, 0.240, loc=(x, rack_y, rack_z), mat=clay, seg=48)
-    cyl(f'vial_inner_{i}', 0.0175, 0.238, loc=(x, rack_y, rack_z), mat=clay, seg=48)
-    sph(f'vial_bottom_{i}', 0.008, loc=(x, rack_y, rack_z - 0.12), mat=clay, seg=16, subdiv=1)
+    # Vial wall: glass annulus
+    cyl(f'vial_wall_{i}', 0.0190, 0.240, loc=(x, rack_y, rack_z), mat=glass, seg=48)
+    cyl(f'vial_inner_{i}', 0.0175, 0.238, loc=(x, rack_y, rack_z), mat=glass, seg=48)
+    sph(f'vial_bottom_{i}', 0.008, loc=(x, rack_y, rack_z - 0.12), mat=glass, seg=16, subdiv=1)
     tor(f'vial_rim_{i}', 0.0190, 0.001, loc=(x, rack_y, rack_z + 0.12), mat=steel, seg=32)
-    # Serum inside: r 16.5, filling lower 60%
-    cyl(f'vial_serum_{i}', 0.0165, 0.144, loc=(x, rack_y, rack_z - 0.048), mat=leather, seg=48)
+    # Serum inside: red liquid with flat top surface
+    cyl(f'vial_serum_{i}', 0.0165, 0.144, loc=(x, rack_y, rack_z - 0.048), mat=serum, seg=48)
+    # Meniscus: flat disc on top of serum
+    cyl(f'vial_meniscus_{i}', 0.0165, 0.001, loc=(x, rack_y, rack_z + 0.024), mat=serum, seg=48)
     # Cap: r 20 x 18 with 8 ribs
     cyl(f'vial_cap_{i}', 0.0200, 0.0180, loc=(x, rack_y, rack_z + 0.13), mat=matte_black, seg=32)
     for rib in range(8):
@@ -541,7 +647,7 @@ for i in range(3):
     for rz_off in (-0.045, 0.045):
         tor(f'ring_holder_{i}_{rz_off}', 0.0240, 0.003, loc=(x, rack_y, rack_z + rz_off), rot=(0, math.radians(90), 0), mat=steel, seg=32)
 
-cyl('drip_chamber', 0.0120, 0.050, loc=(0, rack_y, rack_z - 0.25), mat=clay, seg=24)
+cyl('drip_chamber', 0.0120, 0.050, loc=(0, rack_y, rack_z - 0.25), mat=glass, seg=24)
 tube('drip_hose', (0, rack_y, rack_z - 0.27), (0, -0.30, 0.70), r=0.003, mat=clay, seg=16)
 
 # ---------------------------------------------------------------- straps (raised solids)
@@ -553,7 +659,7 @@ def buckle(name_prefix, loc, rot=(0,0,0)):
     box(f'{name_prefix}_right', 0.005, 0.006, 0.040, loc=(x + 0.025, y, z), mat=steel, bevel=BEVEL_W, rot=rot)
     box(f'{name_prefix}_bar', 0.055, 0.006, 0.005, loc=(x, y, z), mat=steel, rot=rot)
     box(f'{name_prefix}_keeper', 0.050, 0.012, 0.005, loc=(x + 0.03, y, z), mat=steel, bevel=BEVEL_W, rot=rot)
-    box(f'{name_prefix}_tail', 0.060, 0.030, 0.004, loc=(x + 0.06, y, z), mat=leather, bevel=BEVEL_W, rot=rot)
+    box(f'{name_prefix}_tail', 0.120, 0.030, 0.004, loc=(x + 0.09, y, z), mat=leather, bevel=BEVEL_W, rot=rot)
 
 strap_names = []
 PAD_TOP = 0.560
@@ -563,27 +669,24 @@ for i, y in enumerate((-0.1, 0.1)):
     strap_name = f'lap_strap_{i}'
     strap_names.append(strap_name)
     z = PAD_TOP + PROUD
-    box(strap_name, 0.52, 0.045, 0.005, loc=(0, y, z), mat=leather, bevel=0.0015, rot=(math.radians(2),0,0))
-    buckle(f'lap_buckle_{i}', (0.22, y, z + 0.008), (math.radians(2),0,0))
-    box(f'lap_tail_{i}', 0.06, 0.03, 0.004, loc=(0.28, y, z), mat=leather, bevel=BEVEL_W, rot=(math.radians(2),0,0))
+    box(strap_name, 0.52, 0.045, 0.0015, loc=(0, y, z), mat=leather, bevel=0.0007, rot=(math.radians(2),0,0))
+    buckle(f'lap_buckle_{i}', (-0.22, y, z + 0.008), (math.radians(2),0,0))
+    box(f'lap_tail_{i}', 0.120, 0.03, 0.004, loc=(-0.31, y, z), mat=leather, bevel=BEVEL_W, rot=(math.radians(2),0,0))
 # Chest strap
 strap_names.append('chest_strap')
 z = 0.95
-box('chest_strap', 0.48, 0.005, 0.045, loc=(0, -0.23, z), mat=leather, bevel=0.0015, rot=(math.radians(8),0,0))
-buckle('chest_buckle', (0.20, -0.23, z + 0.008), (math.radians(8),0,0))
-box('chest_tail', 0.06, 0.004, 0.03, loc=(0.23, -0.23, z), mat=leather, bevel=BEVEL_W, rot=(math.radians(8),0,0))
+box('chest_strap', 0.48, 0.005, 0.0015, loc=(0, -0.23, z), mat=leather, bevel=0.0007, rot=(math.radians(8),0,0))
+buckle('chest_buckle', (-0.20, -0.23, z + 0.008), (math.radians(8),0,0))
+box('chest_tail', 0.120, 0.004, 0.03, loc=(-0.29, -0.23, z), mat=leather, bevel=BEVEL_W, rot=(math.radians(8),0,0))
 # Shin strap
 strap_names.append('shin_strap')
 z = PAD_TOP + PROUD
-box('shin_strap', 0.52, 0.045, 0.005, loc=(0, 0.0, z), mat=leather, bevel=0.0015, rot=(math.radians(-2),0,0))
-buckle('shin_buckle', (0.22, 0.0, z + 0.008), (math.radians(-2),0,0))
-box('shin_tail', 0.06, 0.03, 0.004, loc=(0.28, 0.0, z), mat=leather, bevel=BEVEL_W, rot=(math.radians(-2),0,0))
+box('shin_strap', 0.52, 0.045, 0.0015, loc=(0, 0.0, z), mat=leather, bevel=0.0007, rot=(math.radians(-2),0,0))
+buckle('shin_buckle', (-0.22, 0.0, z + 0.008), (math.radians(-2),0,0))
+box('shin_tail', 0.120, 0.03, 0.004, loc=(-0.31, 0.0, z), mat=leather, bevel=BEVEL_W, rot=(math.radians(-2),0,0))
 
-# floor
-bpy.ops.mesh.primitive_plane_add(size=20, location=(0,0,-0.001))
-floor = bpy.context.active_object; floor.name='floor'
-fmat = make_clay('floor_mat')
-floor.data.materials.append(fmat)
+# No floor plane: seamless gradient backdrop only
+floor = None
 
 # ---------------------------------------------------------------- camera
 cam_data = bpy.data.cameras.new('cam')
@@ -622,9 +725,9 @@ def head_target_names():
 
 CLOSEUP_TARGETS = {
     'panel_close': panel_names(),
-    'gauge_close': {'gauge_bezel','gauge_dial','gauge_ticks','gauge_needle','gauge_glass','gauge_glass_rim','gauge_pin','gauge_pin_cap'},
-    'castor_close': set(o.name for o in bpy.context.scene.objects if o.type=='MESH' and o.name.startswith('castor_0')),
-    'vial_close': set(o.name for o in bpy.context.scene.objects if o.type=='MESH' and (o.name in ('vial_wall_0','vial_inner_0','vial_bottom_0','vial_rim_0','vial_serum_0','vial_cap_0') or o.name.startswith('vial_rib_0') or o.name.startswith('vial_septum_0') or o.name.startswith('needle_0') or o.name.startswith('ring_holder_0'))),
+    'gauge_close': {'gauge_bezel','gauge_dial','gauge_face_plane','gauge_glass','gauge_glass_rim','gauge_pin'},
+    'castor_close': set(o.name for o in bpy.context.scene.objects if o.type=='MESH' and (o.name.startswith('castor_0') or o.name in ('swivel_plate_0','swivel_dome_0','swivel_stem_0','swivel_collar_0'))),
+    'vial_close': set(o.name for o in bpy.context.scene.objects if o.type=='MESH' and (o.name in ('vial_wall_0','vial_inner_0','vial_bottom_0','vial_rim_0','vial_serum_0','vial_meniscus_0','vial_cap_0','drip_chamber') or o.name.startswith('vial_rib_0') or o.name.startswith('vial_septum_0') or o.name.startswith('needle_0') or o.name.startswith('ring_holder_0'))),
     'buckle_close': set(o.name for o in bpy.context.scene.objects if o.type=='MESH' and o.name.startswith('lap_buckle_0')),
 }
 
@@ -784,6 +887,15 @@ def render_view(v):
         target_names = set(o.name for o in bpy.context.scene.objects if o.type=='MESH' and o.name != 'floor')
 
     center, size, dist = frame_bbox(v, target_names)
+    print(f"FRAME_OBJECTS {v}:")
+    for _n in sorted(target_names):
+        _o = bpy.data.objects.get(_n)
+        if not _o: continue
+        xs=[];ys=[];zs=[]
+        for vv in _o.bound_box:
+            wv = _o.matrix_world @ Vector(vv)
+            xs.append(wv.x); ys.append(wv.y); zs.append(wv.z)
+        print(f"  {_n}: size=({max(xs)-min(xs):.4f}, {max(ys)-min(ys):.4f}, {max(zs)-min(zs):.4f})")
     # Extra contrast rake for non-closeup views with low std
     if v not in CLOSEUP_TARGETS and v in ('seat_straps','head_clamp','hero_dark','serum_rig','base_wheels','control_panel','hero_front'):
         bpy.ops.object.light_add(type='POINT', location=(center.x + 0.15, center.y, center.z + 0.15))
@@ -860,7 +972,7 @@ def render_view(v):
 if view:
     render_view(view)
 else:
-    for v in ['hero_front','seat_straps','head_clamp','serum_rig','control_panel','base_wheels','hero_dark','panel_close','gauge_close','castor_close','vial_close','buckle_close']:
+    for v in ['hero_front','seat_straps','panel_close','gauge_close','castor_close','vial_close']:
         render_view(v)
 
 # Floaters check
@@ -895,7 +1007,7 @@ if floaters:
 else:
     print("  (none)")
 
-# Remove floor before export (GLB must not contain floor/backdrop/ground)
+# No floor to remove (floorless backdrop)
 floor_obj = bpy.data.objects.get('floor')
 if floor_obj is not None:
     bpy.data.objects.remove(floor_obj, do_unlink=True)
