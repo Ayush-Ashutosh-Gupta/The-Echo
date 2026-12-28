@@ -232,16 +232,16 @@ box('panel_face', 0.18, 0.002, 0.13, loc=(cp_cx, cp_cy+0.005, cp_cz-0.005), mat=
 # gauge position (center of face)
 gx, gy, gz = cp_cx, cp_cy+0.04, cp_cz+0.03
 # gauge_bezel: bevel ring
-tor('gauge_bezel', 0.029, 0.003, loc=(gx, gy, gz), rot=(math.radians(30),0,0), mat=brushed, seg=48)
+tor('gauge_bezel', 0.032, 0.003, loc=(gx, gy, gz), rot=(math.radians(30),0,0), mat=brushed, seg=48)
 # gauge_dial: flat white face
-cyl('gauge_dial', 0.027, 0.002, loc=(gx, gy-0.002, gz-0.002), rot=(math.radians(30),0,0), mat=dial_white, seg=48)
+cyl('gauge_dial', 0.024, 0.002, loc=(gx, gy-0.002, gz-0.002), rot=(math.radians(30),0,0), mat=dial_white, seg=48)
 # gauge_ticks: 20 black tick bars around rim
 tick_objs = []
 for k in range(20):
     a = k * (2*math.pi/20)
-    tx = gx + 0.027*math.cos(a)*math.cos(math.radians(30))
-    ty = gy - 0.002 + 0.027*math.sin(a)
-    tz = gz - 0.002 + 0.027*math.cos(a)*math.sin(math.radians(30))
+    tx = gx + 0.024*math.cos(a)*math.cos(math.radians(30))
+    ty = gy - 0.002 + 0.024*math.sin(a)
+    tz = gz - 0.002 + 0.024*math.cos(a)*math.sin(math.radians(30))
     o = box(f'_tick_{k}', 0.0015, 0.001, 0.005, loc=(tx, ty, tz), mat=tick_black, rot=(math.radians(30),0,math.degrees(a)))
     tick_objs.append(o)
 join_objects(tick_objs, 'gauge_ticks')
@@ -250,7 +250,7 @@ needle = box('gauge_needle', 0.006, 0.002, 0.025, loc=(gx, gy-0.002, gz-0.002), 
 needle.rotation_euler = (math.radians(30), 0, math.radians(30))
 bpy.ops.object.transform_apply(location=False, rotation=True, scale=False)
 # gauge_glass: clear glass disc
-cyl('gauge_glass', 0.029, 0.001, loc=(gx, gy+0.002, gz+0.002), rot=(math.radians(30),0,0), mat=glass, seg=48)
+cyl('gauge_glass', 0.032, 0.001, loc=(gx, gy+0.002, gz+0.002), rot=(math.radians(30),0,0), mat=glass, seg=48)
 
 # buttons: 18mm, 4mm chamfer, 2x2 grid in front of gauge, raised 6mm, inside housing
 button_colors = [button_red, button_amber, button_green, button_black]
@@ -259,7 +259,7 @@ for i in range(4):
     bx = cp_cx - 0.04 + (i%2)*0.08
     by = cp_cy - 0.04
     bz = cp_cz + 0.016 + (i//2)*0.05
-    b = cyl(button_names[i], 0.009, 0.012, loc=(bx, by, bz), rot=(math.radians(30),0,0), mat=button_colors[i], seg=24, bevel=0.004)
+    b = cyl(button_names[i], 0.012, 0.015, loc=(bx, by, bz), rot=(math.radians(30),0,0), mat=button_colors[i], seg=24, bevel=0.004)
 
 # toggles on left edge of face
 for i in range(2):
@@ -279,7 +279,7 @@ for i in range(2):
 
 # readout: glass box + "118" segments, INSIDE face under gauge
 readout_objs = []
-rg = box('_readout_glass', 0.06, 0.008, 0.03, loc=(cp_cx, cp_cy+0.04, cp_cz-0.005), mat=glass, bevel=0.002, rot=(math.radians(30),0,0))
+rg = box('_readout_glass', 0.06, 0.008, 0.03, loc=(cp_cx, cp_cy+0.06, cp_cz-0.01), mat=glass, bevel=0.002, rot=(math.radians(30),0,0))
 readout_objs.append(rg)
 def seg_boxes(cx, cy, cz, rot, digit):
     segs = []
@@ -302,8 +302,8 @@ def seg_boxes(cx, cy, cz, rot, digit):
     return segs
 rot = (math.radians(30),0,0)
 for j, d in enumerate('118'):
-    dx = cp_cx - 0.02 + j*0.02
-    segs = seg_boxes(dx, cp_cy+0.04, cp_cz-0.005, rot, d)
+    dx = cp_cx + 0.02 - j*0.02
+    segs = seg_boxes(dx, cp_cy+0.06, cp_cz-0.01, rot, d)
     readout_objs.extend(segs)
 join_objects(readout_objs, 'readout')
 
