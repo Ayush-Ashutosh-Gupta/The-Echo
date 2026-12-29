@@ -702,11 +702,16 @@ for i in range(NLEGS):
     sph(f'castor_{i}_axle_cap_r', 0.004, loc=ax1, mat=steel, seg=16, subdiv=0)
     print(f'AXLE_{i}: extent=({ax0[0]:.4f},{ax0[1]:.4f},{ax0[2]:.4f}) to ({ax1[0]:.4f},{ax1[1]:.4f},{ax1[2]:.4f})', flush=True)
 
-    # Fork: one plate from under swivel plate down past tyre shoulder to axle, outside tyre sidewall
+    # Fork: flat plate 8mm thick x 22mm wide, beside tyre, 3 segments
+    # inner face 18.5mm, outer face 26.5mm from centre line (axdir), so centre at 22.5mm
+    _perp = Vector((-axdir[1], axdir[0], 0))  # perpendicular to axdir in XY
     for sgn in (-1, 1):
-        _off = 0.0225
-        p0 = (x + sgn*_off*axdir[0], y + sgn*_off*axdir[1], 0.095)
-        p_bend = (x + sgn*_off*axdir[0], y + sgn*_off*axdir[1], 0.042)
+        _off = sgn * 0.0225  # 22.5mm along axdir
+        # start: 28mm from centre line (radial/perp), z=0.095
+        # bend: 34mm from centre line, z=0.070
+        # end: 0mm (axle), z=0.0375
+        p0 = (x + _off*axdir[0] + 0.028*_perp[0], y + _off*axdir[1] + 0.028*_perp[1], 0.095)
+        p_bend = (x + _off*axdir[0] + 0.034*_perp[0], y + _off*axdir[1] + 0.034*_perp[1], 0.070)
         p_end = (x, y, 0.0375)
         _seg_objs = []
         for (a, b) in [(p0, p_bend), (p_bend, p_end)]:
@@ -716,9 +721,16 @@ for i in range(NLEGS):
             length = vdir.length
             bpy.ops.mesh.primitive_cube_add(size=1, location=mid)
             _arm = bpy.context.active_object
-            _arm.scale = (0.008, 0.040, length)
+            _arm.scale = (0.008, 0.022, length)
             bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
-            _arm.rotation_euler = vdir.to_track_quat('Z','Y').to_euler()
+            # align Z with vdir, X with axdir
+            _X = Vector(axdir).normalized()
+            _Z = vdir.normalized()
+            _Y = _Z.cross(_X).normalized()
+            _X = _Y.cross(_Z).normalized()
+            from mathutils import Matrix as _Mx
+            _rot = _Mx((_X, _Y, _Z)).transposed().to_euler()
+            _arm.rotation_euler = _rot
             bpy.ops.object.transform_apply(location=False, rotation=True, scale=False)
             if _arm.data.materials: _arm.data.materials.clear()
             _arm.data.materials.append(dark_steel)
@@ -730,9 +742,20 @@ for i in range(NLEGS):
         bpy.ops.object.join()
         _joined = bpy.context.active_object
         _joined.name = f'castor_{i}_fork_{sgn}'
+        # hole at end: 6.4mm round hole through plate for axle
+        bpy.ops.mesh.primitive_cylinder_add(radius=0.0032, depth=0.010, location=p_end)
+        _hole = bpy.context.active_object
+        _hole.rotation_euler = (math.pi/2, 0, 0)  # align with... need to align with axdir
+        # align hole cylinder axis with axdir
+        _hole.rotation_euler = Vector(axdir).to_track_quat('Z', 'Y').to_euler()
+        bpy.ops.object.transform_apply(location=False, rotation=True, scale=False)
+        _mod = _joined.modifiers.new('bool','BOOLEAN'); _mod.operation='DIFFERENCE'; _mod.object=_hole
+        bpy.context.view_layer.objects.active = _joined
+        bpy.ops.object.modifier_apply(modifier=_mod.name)
+        bpy.data.objects.remove(_hole)
         _v = Vector(p_end) - Vector((x, y, 0.0375))
         _dist = _v.length
-        print(f'FORK_ARM_{i}_{sgn}: start=({p0[0]:.4f},{p0[1]:.4f},{p0[2]:.4f}) bend=({p_bend[0]:.4f},{p_bend[1]:.4f},{p_bend[2]:.4f}) end=({p_end[0]:.4f},{p_end[1]:.4f},{p_end[2]:.4f}) dist_to_axle_centre={_dist*1000:.1f}mm', flush=True)
+        print(f'FORK_ARM_{i}_{sgn}: start=({p0[0]:.4f},{p0[1]:.4f},{p0[2]:.4f}) bend=({p_bend[0]:.4f},{p_bend[1]:.4f},{p_bend[2]:.4f}) end=({p_end[0]:.4f},{p_end[1]:.4f},{p_end[2]:.4f}) dist_to_axle_centre={_dist*1000:.1f}mm hole_to_axle={_dist*1000:.1f}mm', flush=True)
 
 cyl('hub', 0.055, 0.035, loc=(0,0,0.0975), mat=matte_black, seg=48)
 cyl('hub_cap', 0.050, 0.010, loc=(0,0,0.115), mat=matte_black, seg=48)
@@ -1165,6 +1188,7 @@ CLOSEUP_TARGETS = {
     'panel_close': panel_names(),
     'gauge_close': {'gauge_bezel','gauge_dial','gauge_face_plane','gauge_pin','gauge_needle','gauge_hub_cap'},
     'castor_close': set(o.name for o in bpy.context.scene.objects if o.type=='MESH' and (o.name.startswith('castor_0') or o.name in ('swivel_plate_0','swivel_housing_0','swivel_stem_0','swivel_collar_0'))),
+    'castor_side': set(o.name for o in bpy.context.scene.objects if o.type=='MESH' and (o.name.startswith('castor_0') or o.name in ('swivel_plate_0','swivel_housing_0','swivel_stem_0','swivel_collar_0'))),
     'vial_close': set(o.name for o in bpy.context.scene.objects if o.type=='MESH' and (o.name in ('vial_wall_0','vial_inner_0','vial_bottom_0','vial_rim_0','vial_serum_0','vial_meniscus_0','vial_cap_0') or o.name.startswith('vial_rib_0') or o.name.startswith('vial_septum_0') or o.name.startswith('needle_0') or o.name.startswith('ring_holder_0'))),
     'drip_chamber': set(o.name for o in bpy.context.scene.objects if o.type=='MESH' and (o.name == 'drip_chamber' or o.name == 'drip_hose')),
     'buckle_close': set(o.name for o in bpy.context.scene.objects if o.type=='MESH' and o.name.startswith('lap_buckle_0')),
@@ -1173,7 +1197,7 @@ CLOSEUP_TARGETS = {
 name_map = {'hero_front':'hero_front.png','seat_straps':'seat_straps.png','head_clamp':'head_clamp.png',
     'serum_rig':'serum_rig.png','control_panel':'control_panel.png','base_wheels':'base_wheels.png',
     'hero_dark':'hero_dark.png','panel_close':'panel_close.png','gauge_close':'gauge_close.png',
-    'castor_close':'castor_close.png','vial_close':'vial_close.png','buckle_close':'buckle_close.png',
+    'castor_close':'castor_close.png','castor_side':'castor_side.png','vial_close':'vial_close.png','buckle_close':'buckle_close.png',
     'drip_chamber':'drip_chamber.png'}
 
 view = None
@@ -1223,6 +1247,10 @@ def frame_bbox(v, target_names, fov_deg=50, coverage=0.78):
         az = math.radians(210); el = math.radians(25)
         d = Vector((math.cos(az)*math.cos(el), math.sin(az)*math.cos(el), math.sin(el))).normalized()
         print(f'CAMERA_ANGLES {v}: azimuth=210 deg elevation=25 deg')
+    elif v == 'castor_side':
+        az = math.radians(270); el = math.radians(10)
+        d = Vector((math.cos(az)*math.cos(el), math.sin(az)*math.cos(el), math.sin(el))).normalized()
+        print(f'CAMERA_ANGLES {v}: azimuth=270 deg elevation=10 deg')
     elif v == 'vial_close':
         d = Vector((0, -1, 0.2)).normalized()
     elif v == 'drip_chamber':
@@ -1413,6 +1441,42 @@ def render_view(v):
                         _px_dist = ((_ndc_end.x - _ndc_axle.x)*_w)**2 + ((_ndc_end.y - _ndc_axle.y)*_h)**2
                         _px_dist = _px_dist**0.5
                         print(f"CASTOR_ARM_PX_{_ci}_{_sgn}: {_px_dist:.1f} px", flush=True)
+            # Overlap check: arm screen bbox vs tyre screen bbox
+            from bpy_extras.object_utils import world_to_camera_view as _w2cv_ov
+            for _ci in range(5):
+                _tyre = bpy.data.objects.get(f'castor_{_ci}_tyre')
+                if _tyre is None: continue
+                # tyre bbox
+                _txs=[];_tys=[]
+                for _vv in _tyre.bound_box:
+                    _wv = _tyre.matrix_world @ Vector(_vv)
+                    _ndc = _w2cv_ov(bpy.context.scene, cam, _wv)
+                    _txs.append(_ndc.x); _tys.append(_ndc.y)
+                _tx0,_tx1 = min(_txs),max(_txs)
+                _ty0,_ty1 = min(_tys),max(_tys)
+                _tarea = (_tx1-_tx0)*(_ty1-_ty0)*_w*_h
+                for _sgn in (-1, 1):
+                    _arm = bpy.data.objects.get(f'castor_{_ci}_fork_{_sgn}')
+                    if _arm is None: continue
+                    _axs=[];_ays=[]
+                    for _vv in _arm.bound_box:
+                        _wv = _arm.matrix_world @ Vector(_vv)
+                        _ndc = _w2cv_ov(bpy.context.scene, cam, _wv)
+                        _axs.append(_ndc.x); _ays.append(_ndc.y)
+                    _ax0,_ax1 = min(_axs),max(_axs)
+                    _ay0,_ay1 = min(_ays),max(_ays)
+                    # overlap
+                    _ox0 = max(_ax0, _tx0); _ox1 = min(_ax1, _tx1)
+                    _oy0 = max(_ay0, _ty0); _oy1 = min(_ay1, _ty1)
+                    _overlap = 0
+                    if _ox1 > _ox0 and _oy1 > _oy0:
+                        _overlap = (_ox1-_ox0)*(_oy1-_oy0)*_w*_h
+                    _pct = 100.0*_overlap/_tarea if _tarea > 0 else 0
+                    _abx0=int(_ax0*_w); _abx1=int(_ax1*_w)
+                    _aby0=int((1.0-_ay1)*_h); _aby1=int((1.0-_ay0)*_h)
+                    _tbx0=int(_tx0*_w); _tbx1=int(_tx1*_w)
+                    _tby0=int((1.0-_ty1)*_h); _tby1=int((1.0-_ty0)*_h)
+                    print(f'ARM_TYRE_OVERLAP {_ci}_{_sgn}: arm_bbox=({_abx0},{_aby0})-({_abx1},{_aby1}) tyre_bbox=({_tbx0},{_tby0})-({_tbx1},{_tby1}) overlap_pct={_pct:.1f}%', flush=True)
         if v == 'panel_close':
             # debug: digit projected bboxes
             from bpy_extras.object_utils import world_to_camera_view as _w2cv_dbg
@@ -1646,10 +1710,20 @@ for o in bpy.context.scene.objects:
             xs.append(wv.x); ys.append(wv.y); zs.append(wv.z)
         print(f'  {o.name}: mat={matname} center=({oc.x:.4f},{oc.y:.4f},{oc.z:.4f}) bbox=({min(xs):.4f},{min(ys):.4f},{min(zs):.4f}) to ({max(xs):.4f},{max(ys):.4f},{max(zs):.4f})')
 
+print('OBJECT_LIST (meshes):', flush=True)
+for _o in sorted(bpy.context.scene.objects, key=lambda o: o.name):
+    if _o.type == 'MESH':
+        _bb = _o.bound_box
+        _mn = Vector((min(v[0] for v in _bb), min(v[1] for v in _bb), min(v[2] for v in _bb)))
+        _mx = Vector((max(v[0] for v in _bb), max(v[1] for v in _bb), max(v[2] for v in _bb)))
+        _wv_mn = _o.matrix_world @ _mn
+        _wv_mx = _o.matrix_world @ _mx
+        _sz = (_wv_mx - _wv_mn)
+        print(f'  {_o.name}: size=({_sz.x:.4f},{_sz.y:.4f},{_sz.z:.4f})', flush=True)
 if view:
     render_view(view)
 else:
-    for v in ['castor_close','gauge_close','panel_close','seat_straps']:
+    for v in ['castor_close','castor_side']:
         render_view(v)
 
 # Floaters check
