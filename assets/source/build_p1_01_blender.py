@@ -269,6 +269,20 @@ matte_black = make_matte_black('matte_black')
 steel = make_steel('steel')
 leather = make_leather('leather')
 
+def make_dark_steel(name):
+    mat = bpy.data.materials.new(name); mat.use_nodes = True
+    nt = mat.node_tree
+    for n in list(nt.nodes): nt.nodes.remove(n)
+    bsdf = node(nt, 'ShaderNodeBsdfPrincipled', (300,0))
+    out = node(nt, 'ShaderNodeOutputMaterial', (600,0))
+    link(nt, bsdf.outputs['BSDF'], out.inputs['Surface'])
+    bsdf.inputs['Base Color'].default_value = (0.25, 0.25, 0.27, 1)
+    bsdf.inputs['Metallic'].default_value = 1.0
+    bsdf.inputs['Roughness'].default_value = 0.55
+    return mat
+
+dark_steel = make_dark_steel('dark_steel')
+
 def make_chrome(name):
     mat = bpy.data.materials.new(name); mat.use_nodes = True
     nt = mat.node_tree
@@ -375,7 +389,7 @@ def make_image_material(name, img):
 
 # Gauge face 1024x1024
 gf = np.ones((1024,1024,3), dtype=np.float32)
-gf[:,:,0] = 200.0/255.0; gf[:,:,1] = 200.0/255.0; gf[:,:,2] = 192.0/255.0
+gf[:,:,0] = 217.0/255.0; gf[:,:,1] = 217.0/255.0; gf[:,:,2] = 217.0/255.0
 cx, cy = 512, 512
 # thin black rim
 rr = np.sqrt((np.arange(1024)[:,None]-cx)**2 + (np.arange(1024)[None,:]-cy)**2)
@@ -410,13 +424,13 @@ _gnt = gauge_mat.node_tree
 for _n in list(_gnt.nodes): _gnt.nodes.remove(_n)
 _bsdf = _gnt.nodes.new('ShaderNodeBsdfPrincipled')
 _bsdf.location = (300, 0)
-_bsdf.inputs['Roughness'].default_value = 0.85
+_bsdf.inputs['Roughness'].default_value = 0.6
 _tex = _gnt.nodes.new('ShaderNodeTexImage')
 _tex.location = (0, 0)
 _tex.image = gauge_img
 _gnt.links.new(_tex.outputs['Color'], _bsdf.inputs['Base Color'])
 _gnt.links.new(_tex.outputs['Color'], _bsdf.inputs['Emission Color'])
-_bsdf.inputs['Emission Strength'].default_value = 0.2
+_bsdf.inputs['Emission Strength'].default_value = 0.85
 _out = _gnt.nodes.new('ShaderNodeOutputMaterial')
 _out.location = (600, 0)
 _gnt.links.new(_bsdf.outputs['BSDF'], _out.inputs['Surface'])
@@ -447,7 +461,7 @@ def draw_digit(img, cx, cy, digit, color, scale=1.0):
     if digit in '0268': seg_rect(img, cx-tw//2, cy-th//2, sh, th//2, color)
     if digit in '013456789': seg_rect(img, cx+tw//2-sh, cy-th//2, sh, th//2, color)
 for j, d in enumerate('118'):
-    draw_digit(ro, 90 + j*150, 128, d, (0.2,0.9,0.85), scale=2.0)
+    draw_digit(ro, 90 + j*116, 128, d, (0.2,0.9,0.85), scale=0.35)
 _ro_path = os.path.join(TEXDIR, 'readout_118.png')
 readout_img = np_to_bpy_image(ro, 'readout_118', _ro_path)
 # Readout material: emission so teal digits read
@@ -472,8 +486,9 @@ def add_light(name, typ, loc, energy, color=(1,1,1), size=1.0):
     if typ == 'SUN': l.data.angle = 0.2
     return l
 
-# Key sun: reduced energy
-key = add_light('key', 'SUN', (4.0, 3.0, 2.0), 0.05, (1,1,1))
+# Key sun: 60% strength from 45 deg camera-left
+key = add_light('key', 'SUN', (-3.0, 0.0, 3.0), 0.6, (1,1,1))
+key.data.use_shadow = False
 # Soft fill: 20%
 fill = add_light('fill', 'AREA', (-3.0, 2.0, 2.0), 0.06, (1,1,1), size=3.0)
 # Rim light from behind
@@ -507,99 +522,99 @@ for i in range(NLEGS):
     x = LEGR*math.cos(ang); y = LEGR*math.sin(ang)
     tube(f'leg_{i}', (0,0,0.115), (x,y,0.115), r=0.019, mat=matte_black, seg=32)
     sph(f'leg_tip_{i}', 0.016, loc=(x,y,0.115), mat=matte_black, seg=24, subdiv=1)
-    # Castor rebuilt
+    # Castor rebuilt (R22)
     axdir = (math.cos(ang+math.pi/2), math.sin(ang+math.pi/2), 0)
-    # Swivel plate 30x30x8
+    # Swivel: 30x30x8 plate, 30mm dia x 20mm housing, 10mm stem
     box(f'swivel_plate_{i}', 0.030, 0.030, 0.008, loc=(x,y,0.099), mat=steel, bevel=BEVEL_W)
-    # Swivel housing 30mm dia, 20mm tall
     cyl(f'swivel_housing_{i}', 0.015, 0.020, loc=(x,y,0.107), mat=graphite_housing, seg=32, bevel=BEVEL_W)
-    # Stem 10mm
     cyl(f'swivel_stem_{i}', 0.005, 0.010, loc=(x,y,0.095), mat=steel, seg=16)
-    # Wheel: radius 37.5mm, 24mm wide, bevel rim 8mm
+    # Wheel: tyre profile (keep)
     tyre = tor(f'castor_{i}_tyre', 0.0375, 0.012, loc=(x, y, 0.0375), rot=(math.pi/2, 0, ang+math.pi/2), mat=matte_black, seg=64, bevel=0.008)
-    # Tread groove 3mm deep at centre (grey ring reads as groove)
     tor(f'castor_{i}_groove', 0.0375, 0.003, loc=(x, y, 0.0375), rot=(math.pi/2, 0, ang+math.pi/2), mat=clay, seg=64, bevel=0.0)
-    # Hub: flat disc r20 x 12mm, boolean-subtract five 4mm holes through
+    # Hub: flat cylinder r20 x 12mm, flat faces, no dome
     bpy.ops.mesh.primitive_cylinder_add(radius=0.020, depth=0.012, location=(x,y,0.0375), rotation=(math.pi/2,0,ang+math.pi/2))
     _hub = bpy.context.active_object; _hub.name=f'castor_{i}_hub'
+    # Five holes: 4mm dia, through both faces, 13mm radius, 72 deg apart
     _hole_objs = []
     for h in range(5):
         ha = h * (2*math.pi/5)
         hr = 0.013
         hx = x + hr * math.cos(ha + ang+math.pi/2)
         hy = y + hr * math.sin(ha + ang+math.pi/2)
-        bpy.ops.mesh.primitive_cylinder_add(radius=0.004, depth=0.020, location=(hx, hy, 0.0375), rotation=(math.pi/2, 0, ang+math.pi/2))
+        # cylinder sticks out 2mm past each face: depth = 0.012 + 0.002 + 0.002 = 0.016
+        bpy.ops.mesh.primitive_cylinder_add(radius=0.004, depth=0.016, location=(hx, hy, 0.0375), rotation=(math.pi/2, 0, ang+math.pi/2))
         _hole = bpy.context.active_object; _hole.name = f'castor_{i}_hole_{h}'
         _hole_objs.append(_hole)
-        # print hole bbox before cutting
-        hxs=[];hys=[];hzs=[]
-        for vv in _hole.bound_box:
-            wv = _hole.matrix_world @ Vector(vv)
-            hxs.append(wv.x); hys.append(wv.y); hzs.append(wv.z)
-        print(f'HOLE_{i}_{h}: bbox=({min(hxs):.4f},{min(hys):.4f},{min(hzs):.4f}) to ({max(hxs):.4f},{max(hys):.4f},{max(hzs):.4f})', flush=True)
     for _hole in _hole_objs:
         _mod = _hub.modifiers.new('bool','BOOLEAN'); _mod.operation='DIFFERENCE'; _mod.object=_hole
         bpy.context.view_layer.objects.active = _hub
         bpy.ops.object.modifier_apply(modifier=_mod.name)
     for _hole in _hole_objs:
         bpy.data.objects.remove(_hole)
-    # remove leftover internal geometry (plugs/domess) inside holes: delete vertices inside hole radii
-    import bmesh as _bm2
-    _bm = _bm2.new()
-    _bm.from_mesh(_hub.data)
-    _verts_to_remove = []
-    for v in _bm.verts:
-        wv = _hub.matrix_world @ v.co
-        # check if within any hole radius (in local plane)
-        for h in range(5):
-            ha = h * (2*math.pi/5)
-            hr = 0.013
-            hx = x + hr * math.cos(ha + ang+math.pi/2)
-            hy = y + hr * math.sin(ha + ang+math.pi/2)
-            # distance in the plane perpendicular to axle
-            # approximate: distance in XY from hole center
-            d = math.hypot(wv.x - hx, wv.y - hy)
-            if d < 0.0045 and abs(wv.z - 0.0375) < 0.007:
-                _verts_to_remove.append(v)
-                break
-    if _verts_to_remove:
-        _bm2.ops.delete(_bm, geom=_verts_to_remove, context='VERTS')
-    _bm.to_mesh(_hub.data)
-    _bm.free()
     if _hub.data.materials: _hub.data.materials.clear()
-    _hub.data.materials.append(steel)
-    # print hub tri count
-    print(f'HUB_{i}_TRIS: {len(_hub.data.polygons)}', flush=True)
+    _hub.data.materials.append(chrome)
+    # ray_cast check per hole: ray from outside along hub axis, hit=False inside hole
+    for h in range(5):
+        ha = h * (2*math.pi/5)
+        hr = 0.013
+        hx = x + hr * math.cos(ha + ang+math.pi/2)
+        hy = y + hr * math.sin(ha + ang+math.pi/2)
+        # ray origin outside one face, direction along hub axis (axdir? no, hub axis is perpendicular to tyre plane)
+        # hub axis direction = perpendicular to tyre plane = along (0,0,1) in world? tyre at z=0.0375, hub cylinder rotated (pi/2,0,ang+pi/2), axis along... 
+        # The hub cylinder axis is along the tyre axle direction (axdir)?? No. tyre is torus major in XY plane. hub cylinder rotated (pi/2,0,ang+pi/2): its axis = Z rotated by that = points along... rotation (pi/2, 0, ang+pi/2): default cylinder axis Z, after rotation X by pi/2 -> Y, then Z by ang+pi/2 -> rotates Y in XY plane. So axis = ( -sin(ang+pi/2), cos(ang+pi/2), 0 ) = (-cos(ang), -sin(ang), 0)? 
+        # Actually simpler: hub axis is perpendicular to the tyre plane. Tyre plane is vertical (torus in XY). Hub is a disc in the tyre plane. So hub axis = horizontal radial from chair center = (cos ang, sin ang, 0) (pointing outward from chair center to wheel).
+        _hub_axis = (math.cos(ang), math.sin(ang), 0)
+        _ray_origin = (hx + _hub_axis[0]*0.05, hy + _hub_axis[1]*0.05, 0.0375)  # 50mm outside one face, at hole
+        _ray_dir = (-_hub_axis[0], -_hub_axis[1], 0)  # toward and through hub
+        _hit, _loc, _norm, _idx, _obj, _mat = bpy.context.scene.ray_cast(bpy.context.view_layer.depsgraph, Vector(_ray_origin), Vector(_ray_dir))
+        print(f'HUB_{i}_HOLE_{h}: tris={len(_hub.data.polygons)} ray_hit={_hit}', flush=True)
 
-    # Caps
-    sph(f'castor_{i}_cap_l', 0.0090, loc=(x-0.017*axdir[0], y-0.017*axdir[1], 0.0375), mat=steel, seg=20, subdiv=1)
-    sph(f'castor_{i}_cap_r', 0.0090, loc=(x+0.017*axdir[0], y+0.017*axdir[1], 0.0375), mat=steel, seg=20, subdiv=1)
-    # Fork: swept 6x10mm rectangle along 3-point polyline
+    # Axle: r3mm, 34mm long, through hub, 5mm proud each side, caps at ends
+    _ax_half = 0.017
+    ax0 = (x - _ax_half*axdir[0], y - _ax_half*axdir[1], 0.0375)
+    ax1 = (x + _ax_half*axdir[0], y + _ax_half*axdir[1], 0.0375)
+    tube(f'castor_{i}_axle', ax0, ax1, r=0.003, mat=steel, seg=16)
+    # caps
+    sph(f'castor_{i}_axle_cap_l', 0.004, loc=ax0, mat=steel, seg=16, subdiv=0)
+    sph(f'castor_{i}_axle_cap_r', 0.004, loc=ax1, mat=steel, seg=16, subdiv=0)
+    print(f'AXLE_{i}: extent=({ax0[0]:.4f},{ax0[1]:.4f},{ax0[2]:.4f}) to ({ax1[0]:.4f},{ax1[1]:.4f},{ax1[2]:.4f})', flush=True)
+
+    # Fork: exactly two arms, 6x10mm, 3-point polyline, last point on axle centerline
     for sgn in (-1, 1):
         p0 = (x + sgn*0.028*axdir[0], y + sgn*0.028*axdir[1], 0.103)
         p1 = (x + sgn*0.034*axdir[0], y + sgn*0.034*axdir[1], 0.075)
-        p2 = (x + sgn*0.019*axdir[0], y + sgn*0.019*axdir[1], 0.0375)
-        # build two segments as rectangular prisms
-        for seg_idx, (a, b) in enumerate([(p0, p1), (p1, p2)]):
+        p2 = (x + sgn*0.017*axdir[0], y + sgn*0.017*axdir[1], 0.0375)
+        # build as single mesh: two segments joined
+        _seg_objs = []
+        for (a, b) in [(p0, p1), (p1, p2)]:
             va = Vector(a); vb = Vector(b)
             mid = (va+vb)/2
             vdir = vb-va
             length = vdir.length
             bpy.ops.mesh.primitive_cube_add(size=1, location=mid)
-            _arm = bpy.context.active_object; _arm.name = f'castor_{i}_fork_{sgn}_{seg_idx}'
+            _arm = bpy.context.active_object
             _arm.scale = (0.006, 0.010, length)
             bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
             _arm.rotation_euler = vdir.to_track_quat('Z','Y').to_euler()
             bpy.ops.object.transform_apply(location=False, rotation=True, scale=False)
             if _arm.data.materials: _arm.data.materials.clear()
             _arm.data.materials.append(matte_black)
-        print(f'FORK_ARM_{i}_{sgn}: start=({p0[0]:.4f},{p0[1]:.4f},{p0[2]:.4f}) end=({p2[0]:.4f},{p2[1]:.4f},{p2[2]:.4f}) lowest_z={min(p0[2],p1[2],p2[2]):.4f}', flush=True)
-
-    # Axle: 3mm radius, sticks out 2mm past each arm (21mm from center)
-    ax0 = (x - 0.021*axdir[0], y - 0.021*axdir[1], 0.0375)
-    ax1 = (x + 0.021*axdir[0], y + 0.021*axdir[1], 0.0375)
-    tube(f'castor_{i}_axle', ax0, ax1, r=0.003, mat=steel, seg=16)
-    print(f'AXLE_{i}: min_y={min(ax0[1],ax1[1]):.4f} max_y={max(ax0[1],ax1[1]):.4f}', flush=True)
+            _seg_objs.append(_arm)
+        # join into one arm mesh
+        bpy.ops.object.select_all(action='DESELECT')
+        for _o in _seg_objs:
+            _o.select_set(True)
+        bpy.context.view_layer.objects.active = _seg_objs[0]
+        bpy.ops.object.join()
+        _joined = bpy.context.active_object
+        _joined.name = f'castor_{i}_fork_{sgn}'
+        # distance from end (p2) to axle centerline
+        # axle centerline: line through (x,y,0.0375) along axdir
+        # perpendicular distance from p2 to this line
+        _v = Vector(p2) - Vector((x, y, 0.0375))
+        _proj = _v.dot(Vector(axdir))
+        _perp = (_v - Vector(axdir)*_proj).length
+        print(f'FORK_ARM_{i}_{sgn}: start=({p0[0]:.4f},{p0[1]:.4f},{p0[2]:.4f}) end=({p2[0]:.4f},{p2[1]:.4f},{p2[2]:.4f}) lowest_z={min(p0[2],p1[2],p2[2]):.4f} dist_to_axle_centre={_perp*1000:.1f}mm', flush=True)
 
 cyl('hub', 0.055, 0.035, loc=(0,0,0.0975), mat=matte_black, seg=48)
 cyl('hub_cap', 0.050, 0.010, loc=(0,0,0.115), mat=matte_black, seg=48)
@@ -632,8 +647,8 @@ box('back_pad', 0.46, 0.03, 0.50, loc=(0, -0.25, 0.85), mat=leather, bevel=0.015
 # Quilted back pad: 6 cols x 5 rows of tiles, 72x94mm, 3mm proud, 1.5mm bevel, 4mm gaps, 76mm pitch
 for j in range(5):
     for i in range(6):
-        xt = -0.22 + i * 0.076
-        zt = 0.61 + j * 0.098
+        xt = -0.19 + i * 0.076
+        zt = 0.651 + j * 0.098
         box(f'quilt_tile_{i}_{j}', 0.072, 0.003, 0.094, loc=(xt, -0.2335, zt), mat=leather, bevel=0.0015, subdiv=0)
 print(f'QUILT_TOTAL_WIDTH: {6*0.072 + 5*0.004:.4f}  PAD_WIDTH: 0.4600', flush=True)
 # Hinge blocks
@@ -760,32 +775,39 @@ sph('gauge_hub_disc', 0.003, loc=(gx, gy, gz + 0.0025), mat=chrome, seg=24, subd
 # add needle and hub to gauge_close target names (already includes gauge_pin; add these)
 print('GAUGE_NEEDLE: built', flush=True)
 
-# Buttons: four cylinders radius 9mm, 4mm proud, 1mm bevel, in a row
+# Buttons: four domed 9mm diameter 1.5mm tall, with 1mm dark recessed ring
 for i, bu in enumerate((-75, -50, -25, 0)):
     bv = -38
     bx, by = cp_cx + bu/1000.0, cp_cy + bv/1000.0
     bz = face_z
-    cyl(f'button_{i}', 0.0090, 0.004, loc=(bx, by, bz + 0.004), mat=clay, seg=24, bevel=0.001)
+    # recessed ring (dark)
+    tor(f'button_ring_{i}', 0.010, 0.0005, loc=(bx, by, bz + 0.0005), rot=(math.pi/2,0,0), mat=matte_black, seg=24, bevel=0.0)
+    # domed button
+    sph(f'button_{i}', 0.0090, loc=(bx, by, bz + 0.0015), mat=clay, seg=24, subdiv=1)
+    # scale to dome height 1.5mm
+    _b = bpy.data.objects[f'button_{i}']
+    _b.scale = (1.0, 1.0, 0.167)
+    bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
 
-# Toggles: two lever toggles with 12mm lever on 4mm base
+# Toggles: two lever toggles 6x14mm, each in 10x18mm recessed slot
 for i, tu in enumerate((20, 40)):
     tv = -38
     tx, ty = cp_cx + tu/1000.0, cp_cy + tv/1000.0
     tz = face_z
-    box(f'toggle_base_{i}', 0.012, 0.010, 0.004, loc=(tx, ty, tz + 0.002), mat=clay, bevel=BEVEL_W)
-    lever = cyl(f'toggle_lever_{i}', 0.0022, 0.012, loc=(tx, ty, tz + 0.010), mat=clay, seg=16)
-    lever.rotation_euler = (math.radians(20), 0, 0)
-    bpy.ops.object.transform_apply(location=False, rotation=True, scale=False)
+    # recessed slot
+    box(f'toggle_slot_{i}', 0.010, 0.018, 0.002, loc=(tx, ty, tz - 0.001), mat=matte_black, bevel=BEVEL_W)
+    # lever
+    box(f'toggle_lever_{i}', 0.006, 0.014, 0.004, loc=(tx, ty, tz + 0.002), mat=clay, bevel=BEVEL_W)
 
-# Readout window with texture
+# Readout window: recessed 42x22, 1mm deep, digits 10mm wide 4mm gaps, tight 118
 ru, rv = 50, -45
 rx, ry = cp_cx + ru/1000.0, cp_cy + rv/1000.0
 rz = face_z
 box('readout_bezel', 0.042, 0.022, 0.003, loc=(rx, ry, rz - 0.0015), mat=clay, bevel=BEVEL_W)
-box('readout_pocket', 0.040, 0.020, 0.003, loc=(rx, ry, rz - 0.001), mat=clay, bevel=BEVEL_W)
+box('readout_pocket', 0.040, 0.020, 0.001, loc=(rx, ry, rz - 0.001), mat=matte_black, bevel=BEVEL_W)
 bpy.ops.mesh.primitive_plane_add(size=0.01, location=(rx, ry, rz + 0.0005))
 rp = bpy.context.active_object; rp.name='readout_plane'
-rp.scale = (3.8, 1.9, 1.0)
+rp.scale = (4.2, 2.2, 1.0)
 bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
 rp.data.materials.append(readout_mat)
 
@@ -836,41 +858,43 @@ for i in range(3):
 cyl('drip_chamber', 0.0120, 0.050, loc=(0, rack_y, rack_z - 0.25), mat=glass, seg=24)
 tube('drip_hose', (0, rack_y, rack_z - 0.27), (0, -0.30, 0.70), r=0.003, mat=clay, seg=16)
 
-# ---------------------------------------------------------------- straps (plain webbing on pad top)
+# ---------------------------------------------------------------- straps (plain webbing on pad top, 8mm above)
 PAD_TOP = 0.560
+STRAP_Z = PAD_TOP + 0.008  # bottom of strap 8mm above pad surface
+
 def buckle(name_prefix, loc):
     x,y,z = loc
-    # frame 55 x 40 x 6 mm lying flat, dark steel, 22 x 6 mm opening, 6mm tongue, two side posts
-    # outer frame bars
-    box(f'{name_prefix}_top', 0.055, 0.006, 0.006, loc=(x, y + 0.017, z), mat=steel, bevel=BEVEL_W)
-    box(f'{name_prefix}_bottom', 0.055, 0.006, 0.006, loc=(x, y - 0.017, z), mat=steel, bevel=BEVEL_W)
-    box(f'{name_prefix}_left', 0.006, 0.040, 0.006, loc=(x - 0.0245, y, z), mat=steel, bevel=BEVEL_W)
-    box(f'{name_prefix}_right', 0.006, 0.040, 0.006, loc=(x + 0.0245, y, z), mat=steel, bevel=BEVEL_W)
+    # rectangular frame 55 x 40 x 6 mm, dark steel, 22 mm opening, separate tongue bar
+    # top/bottom bars (55 wide x 6 deep x 6 tall)
+    box(f'{name_prefix}_top', 0.055, 0.006, 0.006, loc=(x, y + 0.017, z), mat=dark_steel, bevel=BEVEL_W)
+    box(f'{name_prefix}_bottom', 0.055, 0.006, 0.006, loc=(x, y - 0.017, z), mat=dark_steel, bevel=BEVEL_W)
+    # left/right bars (6 wide x 40 deep x 6 tall)
+    box(f'{name_prefix}_left', 0.006, 0.040, 0.006, loc=(x - 0.0245, y, z), mat=dark_steel, bevel=BEVEL_W)
+    box(f'{name_prefix}_right', 0.006, 0.040, 0.006, loc=(x + 0.0245, y, z), mat=dark_steel, bevel=BEVEL_W)
     # two side posts flanking 22mm opening
-    box(f'{name_prefix}_post_l', 0.006, 0.040, 0.006, loc=(x - 0.011, y, z), mat=steel, bevel=BEVEL_W)
-    box(f'{name_prefix}_post_r', 0.006, 0.040, 0.006, loc=(x + 0.011, y, z), mat=steel, bevel=BEVEL_W)
-    # 6mm tongue across opening
-    box(f'{name_prefix}_tongue', 0.022, 0.006, 0.006, loc=(x, y, z), mat=steel, bevel=BEVEL_W)
-    # keeper 50 x 14 x 10 just behind buckle
-    box(f'{name_prefix}_keeper', 0.050, 0.014, 0.010, loc=(x, y + 0.027, z + 0.002), mat=steel, bevel=BEVEL_W)
+    box(f'{name_prefix}_post_l', 0.006, 0.040, 0.006, loc=(x - 0.011, y, z), mat=dark_steel, bevel=BEVEL_W)
+    box(f'{name_prefix}_post_r', 0.006, 0.040, 0.006, loc=(x + 0.011, y, z), mat=dark_steel, bevel=BEVEL_W)
+    # separate tongue bar 22 x 6
+    box(f'{name_prefix}_tongue', 0.022, 0.006, 0.006, loc=(x, y, z), mat=dark_steel, bevel=BEVEL_W)
 
 strap_names = []
 strap_positions = [(-0.15, 0.0), (0.0, 0.0), (0.15, 0.0)]
 for idx, (sx, _) in enumerate(strap_positions):
     strap_name = f'strap_{idx}'
     strap_names.append(strap_name)
-    # horizontal webbing: 45mm wide, 5mm thick, 320mm long, bottom on pad top (Z=PAD_TOP)
-    # front end 120mm past pad front edge (pad front Y=-0.25 -> front end Y=-0.37)
-    horiz = box(f'{strap_name}_horiz', 0.045, 0.320, 0.005, loc=(sx, -0.21, PAD_TOP + 0.0025), mat=leather, bevel=0.001)
-    # tail: 45mm wide, 5mm thick, 40mm tall, on pad front face (Y=-0.25), 1mm rounded edge
-    tail = box(f'{strap_name}_tail', 0.045, 0.005, 0.040, loc=(sx, -0.25, PAD_TOP - 0.020), mat=leather, bevel=0.001)
+    # horizontal webbing: 45mm wide, 5mm thick, 320mm long, bottom at STRAP_Z (8mm above pad)
+    horiz = box(f'{strap_name}_horiz', 0.045, 0.320, 0.005, loc=(sx, -0.21, STRAP_Z + 0.0025), mat=leather, bevel=0.002)
+    # tail: 120mm webbing hanging over front edge, angled down, cut edge
+    tail = box(f'{strap_name}_tail', 0.045, 0.120, 0.005, loc=(sx, -0.31, STRAP_Z - 0.030), mat=leather, bevel=0.002)
+    tail.rotation_euler = (math.radians(60), 0, 0)
+    bpy.ops.object.transform_apply(location=False, rotation=True, scale=False)
     bpy.ops.object.select_all(action='DESELECT')
     horiz.select_set(True); tail.select_set(True)
     bpy.context.view_layer.objects.active = horiz
     bpy.ops.object.join()
     joined = bpy.context.active_object; joined.name = strap_name
-    # buckle 40mm behind strap front end (front end Y=-0.37 -> buckle Y=-0.33)
-    buckle(f'strap_buckle_{idx}', (sx, -0.33, PAD_TOP + 0.0025 + 0.003))
+    # buckle on top of strap, 40mm behind front end (front end Y=-0.37 -> buckle Y=-0.33)
+    buckle(f'strap_buckle_{idx}', (sx, -0.33, STRAP_Z + 0.0025 + 0.003 + 0.003))
     xs=[]; ys=[]; zs=[]
     for v in joined.data.vertices:
         xs.append(v.co.x + joined.location.x)
@@ -887,7 +911,6 @@ for idx, (sx, _) in enumerate(strap_positions):
     if bxs:
         print(f'BUCKLE strap_buckle_{idx}: size=({max(bxs)-min(bxs):.4f}, {max(bys)-min(bys):.4f}, {max(bzs)-min(bzs):.4f})', flush=True)
 
-# No floor plane: seamless gradient backdrop only
 # No floor plane: seamless gradient backdrop only
 floor = None
 
@@ -983,9 +1006,9 @@ def frame_bbox(v, target_names, fov_deg=50, coverage=0.78):
     elif v == 'gauge_close':
         d = Vector((0, 0, 1))
     elif v == 'castor_close':
-        az = math.radians(30); el = math.radians(12)
+        az = math.radians(210); el = math.radians(15)
         d = Vector((math.cos(az)*math.cos(el), math.sin(az)*math.cos(el), math.sin(el))).normalized()
-        print(f'CAMERA_ANGLES {v}: azimuth=30 deg elevation=12 deg')
+        print(f'CAMERA_ANGLES {v}: azimuth=210 deg elevation=15 deg')
     elif v == 'vial_close':
         d = Vector((0, -1, 0.2)).normalized()
     elif v == 'drip_chamber':
@@ -1051,21 +1074,30 @@ def render_view(v):
                 orig_sun_loc = obj.location.copy()
                 if _sun_reduce:
                     if v == 'gauge_close':
-                        obj.data.energy = orig_sun_energy * 0.25
+                        # keep full key for FACE_MEAN target
+                        pass
                     elif v == 'panel_close':
-                        obj.data.energy = orig_sun_energy * 0.4
-                        # move 300mm further away along its direction from origin
-                        _len = obj.location.length
-                        if _len > 0:
-                            obj.location = obj.location * (1.0 + 0.3/_len)
+                        # keep full key at original distance (no 300mm move; rake removed for hotspot)
+                        pass
                     else:
                         obj.data.energy = orig_sun_energy * 0.5
                 break
         # Find a target mesh object for the rake light
         # Use first visible mesh object for rake light position
-        visible_meshes = [o for o in bpy.context.visible_objects if o.type == 'MESH' and o.name != 'floor']
-        target_obj = visible_meshes[0] if visible_meshes else None
-        if target_obj is None:
+        if v in ('gauge_close','panel_close'):
+            target_obj = None
+            # Soft fill for panel dial (no hotspot)
+            if v == 'panel_close':
+                bpy.ops.object.light_add(type='AREA', location=(cp_cx, cp_cy, face_z + 0.10))
+                _fill = bpy.context.active_object
+                _fill.data.energy = 0.15
+                _fill.data.size = 0.12
+                _fill.data.use_shadow = False
+                _fill.name = '_panel_fill'
+        else:
+            visible_meshes = [o for o in bpy.context.visible_objects if o.type == 'MESH' and o.name != 'floor']
+            target_obj = visible_meshes[0] if visible_meshes else None
+        if target_obj is None and v not in ('gauge_close','panel_close'):
             # Fallback: use first visible mesh object
             visible_meshes = [o for o in bpy.context.visible_objects if o.type == 'MESH' and o.name != 'floor']
             mesh_names = [o.name for o in visible_meshes]
@@ -1106,7 +1138,8 @@ def render_view(v):
     else:
         target_names = set(o.name for o in bpy.context.scene.objects if o.type=='MESH' and o.name != 'floor')
 
-    center, size, dist = frame_bbox(v, target_names)
+    _cov = 0.75 if v == 'castor_close' else 0.78
+    center, size, dist = frame_bbox(v, target_names, coverage=_cov)
     print(f"FRAME_OBJECTS {v}:")
     for _n in sorted(target_names):
         _o = bpy.data.objects.get(_n)
