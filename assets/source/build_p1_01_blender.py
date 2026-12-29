@@ -31,6 +31,12 @@ def make_clay(name):
     bsdf.inputs['Base Color'].default_value = (0.5, 0.5, 0.5, 1)
     bsdf.inputs['Metallic'].default_value = 0.0
     bsdf.inputs['Roughness'].default_value = 0.5
+    try:
+        bsdf.inputs['Specular IOR Level'].default_value = 0.0
+        bsdf.inputs['Specular Tint'].default_value = (0,0,0,1)
+        bsdf.inputs['Coat Weight'].default_value = 0.0
+        bsdf.inputs['Sheen Weight'].default_value = 0.0
+    except: pass
     return mat
 
 BEVEL_W = 0.0015
@@ -239,6 +245,12 @@ def make_matte_black(name):
     bsdf.inputs['Base Color'].default_value = (0.02, 0.02, 0.02, 1)
     bsdf.inputs['Metallic'].default_value = 0.0
     bsdf.inputs['Roughness'].default_value = 0.9
+    try:
+        bsdf.inputs['Specular IOR Level'].default_value = 0.0
+        bsdf.inputs['Specular Tint'].default_value = (0,0,0,1)
+        bsdf.inputs['Coat Weight'].default_value = 0.0
+        bsdf.inputs['Sheen Weight'].default_value = 0.0
+    except: pass
     return mat
 
 def make_steel(name):
@@ -250,7 +262,13 @@ def make_steel(name):
     link(nt, bsdf.outputs['BSDF'], out.inputs['Surface'])
     bsdf.inputs['Base Color'].default_value = (0.72, 0.72, 0.74, 1)
     bsdf.inputs['Metallic'].default_value = 1.0
-    bsdf.inputs['Roughness'].default_value = 0.85
+    bsdf.inputs['Roughness'].default_value = 0.90
+    try:
+        bsdf.inputs['Specular IOR Level'].default_value = 0.0
+        bsdf.inputs['Specular Tint'].default_value = (0,0,0,1)
+        bsdf.inputs['Coat Weight'].default_value = 0.0
+        bsdf.inputs['Sheen Weight'].default_value = 0.0
+    except: pass
     return mat
 
 def make_leather(name):
@@ -263,6 +281,12 @@ def make_leather(name):
     bsdf.inputs['Base Color'].default_value = (0.30, 0.07, 0.06, 1)
     bsdf.inputs['Metallic'].default_value = 0.0
     bsdf.inputs['Roughness'].default_value = 0.65
+    try:
+        bsdf.inputs['Specular IOR Level'].default_value = 0.0
+        bsdf.inputs['Specular Tint'].default_value = (0,0,0,1)
+        bsdf.inputs['Coat Weight'].default_value = 0.0
+        bsdf.inputs['Sheen Weight'].default_value = 0.0
+    except: pass
     return mat
 
 matte_black = make_matte_black('matte_black')
@@ -278,10 +302,36 @@ def make_dark_steel(name):
     link(nt, bsdf.outputs['BSDF'], out.inputs['Surface'])
     bsdf.inputs['Base Color'].default_value = (0.25, 0.25, 0.27, 1)
     bsdf.inputs['Metallic'].default_value = 1.0
-    bsdf.inputs['Roughness'].default_value = 0.55
+    bsdf.inputs['Roughness'].default_value = 0.75
+    try:
+        bsdf.inputs['Specular IOR Level'].default_value = 0.0
+        bsdf.inputs['Specular Tint'].default_value = (0,0,0,1)
+        bsdf.inputs['Coat Weight'].default_value = 0.0
+        bsdf.inputs['Sheen Weight'].default_value = 0.0
+    except: pass
     return mat
 
 dark_steel = make_dark_steel('dark_steel')
+
+def make_panel(name):
+    mat = bpy.data.materials.new(name); mat.use_nodes = True
+    nt = mat.node_tree
+    for n in list(nt.nodes): nt.nodes.remove(n)
+    bsdf = node(nt, 'ShaderNodeBsdfPrincipled', (300,0))
+    out = node(nt, 'ShaderNodeOutputMaterial', (600,0))
+    link(nt, bsdf.outputs['BSDF'], out.inputs['Surface'])
+    bsdf.inputs['Base Color'].default_value = (0.04, 0.04, 0.04, 1)
+    bsdf.inputs['Metallic'].default_value = 0.0
+    bsdf.inputs['Roughness'].default_value = 0.5
+    try:
+        bsdf.inputs['Specular IOR Level'].default_value = 0.0
+        bsdf.inputs['Specular Tint'].default_value = (0,0,0,1)
+        bsdf.inputs['Coat Weight'].default_value = 0.0
+        bsdf.inputs['Sheen Weight'].default_value = 0.0
+    except: pass
+    return mat
+
+panel_mat = make_panel('panel_mat')
 
 def make_chrome(name):
     mat = bpy.data.materials.new(name); mat.use_nodes = True
@@ -292,7 +342,13 @@ def make_chrome(name):
     link(nt, bsdf.outputs['BSDF'], out.inputs['Surface'])
     bsdf.inputs['Base Color'].default_value = (0.82, 0.82, 0.84, 1)
     bsdf.inputs['Metallic'].default_value = 1.0
-    bsdf.inputs['Roughness'].default_value = 0.15
+    bsdf.inputs['Roughness'].default_value = 0.50
+    try:
+        bsdf.inputs['Specular IOR Level'].default_value = 0.0
+        bsdf.inputs['Specular Tint'].default_value = (0,0,0,1)
+        bsdf.inputs['Coat Weight'].default_value = 0.0
+        bsdf.inputs['Sheen Weight'].default_value = 0.0
+    except: pass
     return mat
 
 chrome = make_chrome('chrome')
@@ -320,7 +376,13 @@ def make_graphite_housing(name):
     link(nt, bsdf.outputs['BSDF'], out.inputs['Surface'])
     bsdf.inputs['Base Color'].default_value = (0.06, 0.06, 0.06, 1)
     bsdf.inputs['Metallic'].default_value = 0.0
-    bsdf.inputs['Roughness'].default_value = 0.5
+    bsdf.inputs['Roughness'].default_value = 0.9
+    try:
+        bsdf.inputs['Specular IOR Level'].default_value = 0.0
+        bsdf.inputs['Specular Tint'].default_value = (0,0,0,1)
+        bsdf.inputs['Coat Weight'].default_value = 0.0
+        bsdf.inputs['Sheen Weight'].default_value = 0.0
+    except: pass
     return mat
 
 graphite_housing = make_graphite_housing('graphite_housing')
@@ -389,7 +451,7 @@ def make_image_material(name, img):
 
 # Gauge face 1024x1024
 gf = np.ones((1024,1024,3), dtype=np.float32)
-gf[:,:,0] = 217.0/255.0; gf[:,:,1] = 217.0/255.0; gf[:,:,2] = 217.0/255.0
+gf[:,:,0] = 0.62; gf[:,:,1] = 0.62; gf[:,:,2] = 0.62
 cx, cy = 512, 512
 # thin black rim
 rr = np.sqrt((np.arange(1024)[:,None]-cx)**2 + (np.arange(1024)[None,:]-cy)**2)
@@ -422,15 +484,13 @@ gauge_mat = bpy.data.materials.new('gauge_face_mat')
 gauge_mat.use_nodes = True
 _gnt = gauge_mat.node_tree
 for _n in list(_gnt.nodes): _gnt.nodes.remove(_n)
-_bsdf = _gnt.nodes.new('ShaderNodeBsdfPrincipled')
+_bsdf = _gnt.nodes.new('ShaderNodeBsdfDiffuse')
 _bsdf.location = (300, 0)
 _bsdf.inputs['Roughness'].default_value = 0.6
 _tex = _gnt.nodes.new('ShaderNodeTexImage')
 _tex.location = (0, 0)
 _tex.image = gauge_img
-_gnt.links.new(_tex.outputs['Color'], _bsdf.inputs['Base Color'])
-_gnt.links.new(_tex.outputs['Color'], _bsdf.inputs['Emission Color'])
-_bsdf.inputs['Emission Strength'].default_value = 0.85
+_gnt.links.new(_tex.outputs['Color'], _bsdf.inputs['Color'])
 _out = _gnt.nodes.new('ShaderNodeOutputMaterial')
 _out.location = (600, 0)
 _gnt.links.new(_bsdf.outputs['BSDF'], _out.inputs['Surface'])
@@ -450,7 +510,7 @@ DIGIT_SEGS = {
 }
 def draw_digit(img, cx, cy, digit, color, scale=1.0):
     # segments: top, mid, bot (horizontal), ul, ur, ll, lr (vertical)
-    sw = int(20*scale); sh = int(6*scale); th = int(50*scale); tw = int(30*scale)
+    sw = int(22*scale); sh = int(8*scale); th = int(50*scale); tw = int(30*scale)
     # horizontal top
     if digit in '02356789': seg_rect(img, cx-tw//2, cy+th//2, tw, sh, color)
     if digit in '2345689': seg_rect(img, cx-tw//2, cy-sh//2, tw, sh, color)
@@ -461,7 +521,7 @@ def draw_digit(img, cx, cy, digit, color, scale=1.0):
     if digit in '0268': seg_rect(img, cx-tw//2, cy-th//2, sh, th//2, color)
     if digit in '013456789': seg_rect(img, cx+tw//2-sh, cy-th//2, sh, th//2, color)
 for j, d in enumerate('118'):
-    draw_digit(ro, 90 + j*116, 128, d, (0.2,0.9,0.85), scale=0.35)
+    draw_digit(ro, 90 + j*116, 128, d, (0.2,0.9,0.85), scale=0.33)
 _ro_path = os.path.join(TEXDIR, 'readout_118.png')
 readout_img = np_to_bpy_image(ro, 'readout_118', _ro_path)
 # Readout material: emission so teal digits read
@@ -469,13 +529,11 @@ readout_mat = bpy.data.materials.new('readout_118_mat'); readout_mat.use_nodes =
 _rnt = readout_mat.node_tree
 for _n in list(_rnt.nodes): _rnt.nodes.remove(_n)
 _rtex = _rnt.nodes.new('ShaderNodeTexImage'); _rtex.image = readout_img
-_rbsdf = _rnt.nodes.new('ShaderNodeBsdfPrincipled')
+Rem = _rnt.nodes.new('ShaderNodeEmission')
+Rem.inputs['Strength'].default_value = 1.5
+_rnt.links.new(_rtex.outputs['Color'], Rem.inputs['Color'])
 _rout = _rnt.nodes.new('ShaderNodeOutputMaterial')
-_rnt.links.new(_rtex.outputs['Color'], _rbsdf.inputs['Emission Color'])
-_rnt.links.new(_rbsdf.outputs['BSDF'], _rout.inputs['Surface'])
-_rbsdf.inputs['Base Color'].default_value = (0,0,0,1)
-_rbsdf.inputs['Emission Strength'].default_value = 1.5
-_rbsdf.inputs['Roughness'].default_value = 0.4
+_rnt.links.new(Rem.outputs['Emission'], _rout.inputs['Surface'])
 
 # ---------------------------------------------------------------- lighting (reduced key, no clipping)
 def add_light(name, typ, loc, energy, color=(1,1,1), size=1.0):
@@ -484,6 +542,8 @@ def add_light(name, typ, loc, energy, color=(1,1,1), size=1.0):
     l.data.energy = energy; l.data.color = color
     if typ == 'AREA': l.data.size = size
     if typ == 'SUN': l.data.angle = 0.2
+    try: l.data.specular_factor = 0.0
+    except Exception: pass
     return l
 
 # Key sun: 60% strength from 45 deg camera-left
@@ -530,7 +590,7 @@ for i in range(NLEGS):
     cyl(f'swivel_stem_{i}', 0.005, 0.010, loc=(x,y,0.095), mat=steel, seg=16)
     # Wheel: tyre profile (keep)
     tyre = tor(f'castor_{i}_tyre', 0.0375, 0.012, loc=(x, y, 0.0375), rot=(math.pi/2, 0, ang+math.pi/2), mat=matte_black, seg=64, bevel=0.008)
-    tor(f'castor_{i}_groove', 0.0375, 0.003, loc=(x, y, 0.0375), rot=(math.pi/2, 0, ang+math.pi/2), mat=clay, seg=64, bevel=0.0)
+    tor(f'castor_{i}_groove', 0.0375, 0.003, loc=(x, y, 0.0375), rot=(math.pi/2, 0, ang+math.pi/2), mat=matte_black, seg=64, bevel=0.0)
     # Hub: flat cylinder r20 x 12mm, flat faces, no dome
     bpy.ops.mesh.primitive_cylinder_add(radius=0.020, depth=0.012, location=(x,y,0.0375), rotation=(math.pi/2,0,ang+math.pi/2))
     _hub = bpy.context.active_object; _hub.name=f'castor_{i}_hub'
@@ -579,28 +639,26 @@ for i in range(NLEGS):
     sph(f'castor_{i}_axle_cap_r', 0.004, loc=ax1, mat=steel, seg=16, subdiv=0)
     print(f'AXLE_{i}: extent=({ax0[0]:.4f},{ax0[1]:.4f},{ax0[2]:.4f}) to ({ax1[0]:.4f},{ax1[1]:.4f},{ax1[2]:.4f})', flush=True)
 
-    # Fork: exactly two arms, 6x10mm, 3-point polyline, last point on axle centerline
+    # Fork: 8mm thick plate, flat under swivel, bends once, runs down to axle side
     for sgn in (-1, 1):
         p0 = (x + sgn*0.028*axdir[0], y + sgn*0.028*axdir[1], 0.103)
-        p1 = (x + sgn*0.034*axdir[0], y + sgn*0.034*axdir[1], 0.075)
+        p_bend = (x + sgn*0.034*axdir[0], y + sgn*0.034*axdir[1], 0.090)
         p2 = (x + sgn*0.017*axdir[0], y + sgn*0.017*axdir[1], 0.0375)
-        # build as single mesh: two segments joined
         _seg_objs = []
-        for (a, b) in [(p0, p1), (p1, p2)]:
+        for (a, b) in [(p0, p_bend), (p_bend, p2)]:
             va = Vector(a); vb = Vector(b)
             mid = (va+vb)/2
             vdir = vb-va
             length = vdir.length
             bpy.ops.mesh.primitive_cube_add(size=1, location=mid)
             _arm = bpy.context.active_object
-            _arm.scale = (0.006, 0.010, length)
+            _arm.scale = (0.008, 0.010, length)
             bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
             _arm.rotation_euler = vdir.to_track_quat('Z','Y').to_euler()
             bpy.ops.object.transform_apply(location=False, rotation=True, scale=False)
             if _arm.data.materials: _arm.data.materials.clear()
-            _arm.data.materials.append(matte_black)
+            _arm.data.materials.append(dark_steel)
             _seg_objs.append(_arm)
-        # join into one arm mesh
         bpy.ops.object.select_all(action='DESELECT')
         for _o in _seg_objs:
             _o.select_set(True)
@@ -608,13 +666,10 @@ for i in range(NLEGS):
         bpy.ops.object.join()
         _joined = bpy.context.active_object
         _joined.name = f'castor_{i}_fork_{sgn}'
-        # distance from end (p2) to axle centerline
-        # axle centerline: line through (x,y,0.0375) along axdir
-        # perpendicular distance from p2 to this line
         _v = Vector(p2) - Vector((x, y, 0.0375))
         _proj = _v.dot(Vector(axdir))
         _perp = (_v - Vector(axdir)*_proj).length
-        print(f'FORK_ARM_{i}_{sgn}: start=({p0[0]:.4f},{p0[1]:.4f},{p0[2]:.4f}) end=({p2[0]:.4f},{p2[1]:.4f},{p2[2]:.4f}) lowest_z={min(p0[2],p1[2],p2[2]):.4f} dist_to_axle_centre={_perp*1000:.1f}mm', flush=True)
+        print(f'FORK_ARM_{i}_{sgn}: start=({p0[0]:.4f},{p0[1]:.4f},{p0[2]:.4f}) bend=({p_bend[0]:.4f},{p_bend[1]:.4f},{p_bend[2]:.4f}) end=({p2[0]:.4f},{p2[1]:.4f},{p2[2]:.4f}) lowest_z={min(p0[2],p_bend[2],p2[2]):.4f} dist_to_axle_centre={_perp*1000:.1f}mm', flush=True)
 
 cyl('hub', 0.055, 0.035, loc=(0,0,0.0975), mat=matte_black, seg=48)
 cyl('hub_cap', 0.050, 0.010, loc=(0,0,0.115), mat=matte_black, seg=48)
@@ -690,11 +745,11 @@ def uv(u_mm, v_mm, z_offset=0.0):
     return (cp_cx + u_mm/1000.0, cp_cy + v_mm/1000.0, face_z + z_offset)
 
 # Housing
-box('panel_housing', 0.200, 0.150, 0.022, loc=(cp_cx, cp_cy, cp_cz), mat=clay, bevel=BEVEL_W)
+box('panel_housing', 0.200, 0.150, 0.022, loc=(cp_cx, cp_cy, cp_cz), mat=panel_mat, bevel=BEVEL_W)
 for sx in (-85, 85):
     for sy in (-60, 60):
-        cyl(f'screw_{sx}_{sy}', 0.003, 0.006, loc=uv(sx, sy, 0.003), mat=clay, seg=16)
-box('panel_face', 0.188, 0.138, 0.001, loc=(cp_cx, cp_cy, face_z), mat=clay, bevel=BEVEL_W)
+        cyl(f'screw_{sx}_{sy}', 0.003, 0.006, loc=uv(sx, sy, 0.003), mat=panel_mat, seg=16)
+box('panel_face', 0.188, 0.138, 0.001, loc=(cp_cx, cp_cy, face_z), mat=panel_mat, bevel=BEVEL_W)
 
 # Gauge: centre u +50, v +18
 gu, gv = 50, 18
@@ -775,18 +830,17 @@ sph('gauge_hub_disc', 0.003, loc=(gx, gy, gz + 0.0025), mat=chrome, seg=24, subd
 # add needle and hub to gauge_close target names (already includes gauge_pin; add these)
 print('GAUGE_NEEDLE: built', flush=True)
 
-# Buttons: four domed 9mm diameter 1.5mm tall, with 1mm dark recessed ring
+# Buttons: hemisphere 9mm across on 1mm tall skirt, one material, no ring/bar/hole
 for i, bu in enumerate((-75, -50, -25, 0)):
     bv = -38
     bx, by = cp_cx + bu/1000.0, cp_cy + bv/1000.0
     bz = face_z
-    # recessed ring (dark)
-    tor(f'button_ring_{i}', 0.010, 0.0005, loc=(bx, by, bz + 0.0005), rot=(math.pi/2,0,0), mat=matte_black, seg=24, bevel=0.0)
-    # domed button
-    sph(f'button_{i}', 0.0090, loc=(bx, by, bz + 0.0015), mat=clay, seg=24, subdiv=1)
-    # scale to dome height 1.5mm
+    # skirt
+    cyl(f'button_{i}_skirt', 0.0045, 0.001, loc=(bx, by, bz + 0.0005), mat=clay, seg=24, bevel=0.0)
+    # hemisphere dome
+    sph(f'button_{i}', 0.0045, loc=(bx, by, bz + 0.001), mat=clay, seg=24, subdiv=1)
     _b = bpy.data.objects[f'button_{i}']
-    _b.scale = (1.0, 1.0, 0.167)
+    _b.scale = (1.0, 1.0, 0.5)
     bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
 
 # Toggles: two lever toggles 6x14mm, each in 10x18mm recessed slot
@@ -796,8 +850,13 @@ for i, tu in enumerate((20, 40)):
     tz = face_z
     # recessed slot
     box(f'toggle_slot_{i}', 0.010, 0.018, 0.002, loc=(tx, ty, tz - 0.001), mat=matte_black, bevel=BEVEL_W)
-    # lever
-    box(f'toggle_lever_{i}', 0.006, 0.014, 0.004, loc=(tx, ty, tz + 0.002), mat=clay, bevel=BEVEL_W)
+    # lever (dark steel)
+    box(f'toggle_lever_{i}', 0.006, 0.014, 0.004, loc=(tx, ty, tz + 0.002), mat=dark_steel, bevel=BEVEL_W)
+    # DEBUG: hide readout, buttons, toggles, gauge objects
+    for _o in bpy.context.scene.objects:
+        if (_o.name.startswith('readout') or _o.name.startswith('button_') or _o.name.startswith('toggle_') or
+            _o.name.startswith('gauge_') or _o.name.startswith('screw_')):
+            _o.hide_render = True; _o.hide_viewport = True
 
 # Readout window: recessed 42x22, 1mm deep, digits 10mm wide 4mm gaps, tight 118
 ru, rv = 50, -45
@@ -807,7 +866,7 @@ box('readout_bezel', 0.042, 0.022, 0.003, loc=(rx, ry, rz - 0.0015), mat=clay, b
 box('readout_pocket', 0.040, 0.020, 0.001, loc=(rx, ry, rz - 0.001), mat=matte_black, bevel=BEVEL_W)
 bpy.ops.mesh.primitive_plane_add(size=0.01, location=(rx, ry, rz + 0.0005))
 rp = bpy.context.active_object; rp.name='readout_plane'
-rp.scale = (4.2, 2.2, 1.0)
+rp.scale = (3.9, 1.9, 1.0)
 bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
 rp.data.materials.append(readout_mat)
 
@@ -932,6 +991,7 @@ def panel_names():
         if (n.startswith('panel_') or n.startswith('gauge_') or n.startswith('button_') or
             n.startswith('toggle_') or n.startswith('readout') or n.startswith('screw_')):
             names.add(n)
+
     return names
 
 def base_mesh_names():
@@ -1006,9 +1066,9 @@ def frame_bbox(v, target_names, fov_deg=50, coverage=0.78):
     elif v == 'gauge_close':
         d = Vector((0, 0, 1))
     elif v == 'castor_close':
-        az = math.radians(210); el = math.radians(15)
+        az = math.radians(210); el = math.radians(25)
         d = Vector((math.cos(az)*math.cos(el), math.sin(az)*math.cos(el), math.sin(el))).normalized()
-        print(f'CAMERA_ANGLES {v}: azimuth=210 deg elevation=15 deg')
+        print(f'CAMERA_ANGLES {v}: azimuth=210 deg elevation=25 deg')
     elif v == 'vial_close':
         d = Vector((0, -1, 0.2)).normalized()
     elif v == 'drip_chamber':
@@ -1090,10 +1150,17 @@ def render_view(v):
             if v == 'panel_close':
                 bpy.ops.object.light_add(type='AREA', location=(cp_cx, cp_cy, face_z + 0.10))
                 _fill = bpy.context.active_object
-                _fill.data.energy = 0.15
-                _fill.data.size = 0.12
+                _fill.data.energy = 0.3
+                _fill.data.size = 0.02
                 _fill.data.use_shadow = False
                 _fill.name = '_panel_fill'
+            elif v == 'gauge_close':
+                bpy.ops.object.light_add(type='AREA', location=(cp_cx, cp_cy, face_z + 0.10))
+                _fill = bpy.context.active_object
+                _fill.data.energy = 0.40
+                _fill.data.size = 0.15
+                _fill.data.use_shadow = False
+                _fill.name = '_gauge_fill'
         else:
             visible_meshes = [o for o in bpy.context.visible_objects if o.type == 'MESH' and o.name != 'floor']
             target_obj = visible_meshes[0] if visible_meshes else None
@@ -1171,7 +1238,8 @@ def render_view(v):
         px = np.array(img.pixels, dtype=np.float32).reshape(-1, 4)
         rgb = px[:, :3]
         lum = 0.2126*rgb[:,0] + 0.7152*rgb[:,1] + 0.0722*rgb[:,2]
-        print(f"IMAGE_STATS {v}: mean={lum.mean():.4f} std={lum.std():.4f} min={lum.min():.4f} max={lum.max():.4f}", flush=True)
+        _pct_bright = 100.0 * (lum > 0.98).sum() / len(lum)
+        print(f"IMAGE_STATS {v}: mean={lum.mean():.4f} std={lum.std():.4f} min={lum.min():.4f} max={lum.max():.4f} pct_above_0.98={_pct_bright:.4f}%", flush=True)
         # Face mean: sample inside the dial's screen-space bbox for gauge/panel views
         _img_arr = np.array(img.pixels, dtype=np.float32).reshape(img.size[1], img.size[0], 4)
         _h, _w = img.size[1], img.size[0]
@@ -1191,7 +1259,7 @@ def render_view(v):
                 if _px1 > _px0 and _py1 > _py0:
                     _crop = _img_arr[_py0:_py1, _px0:_px1, :3]
                     _lum_crop = 0.2126*_crop[:,:,0] + 0.7152*_crop[:,:,1] + 0.0722*_crop[:,:,2]
-                    print(f"FACE_MEAN {v}: {_lum_crop.mean():.4f} (dial bbox px x={_px0}..{_px1} y={_py0}..{_py1})", flush=True)
+                    print(f"FACE_MEAN {v}: {_lum_crop.mean():.4f} max={_lum_crop.max():.4f} (dial bbox px x={_px0}..{_px1} y={_py0}..{_py1})", flush=True)
                 else:
                     _crop = _img_arr[_h//2-100:_h//2+100, _w//2-100:_w//2+100, :3]
                     _lum_crop = 0.2126*_crop[:,:,0] + 0.7152*_crop[:,:,1] + 0.0722*_crop[:,:,2]
@@ -1209,6 +1277,10 @@ def render_view(v):
         print(f"IMAGE_STATS {v}: failed {e}", flush=True)
     if 'rake' in dir() and rake is not None:
         bpy.data.objects.remove(rake, do_unlink=True)
+    for _fn in ('_panel_fill', '_gauge_fill'):
+        _fo = bpy.data.objects.get(_fn)
+        if _fo is not None:
+            bpy.data.objects.remove(_fo, do_unlink=True)
     if orig_sun_energy is not None:
         for obj in bpy.data.objects:
             if obj.type == 'LIGHT' and obj.data.type == 'SUN':
@@ -1216,6 +1288,24 @@ def render_view(v):
                 if orig_sun_loc is not None:
                     obj.location = orig_sun_loc
                 break
+    # Readout plane size + pixel bbox for panel_close
+    if v == 'panel_close':
+        _rp = bpy.data.objects.get('readout_plane')
+        if _rp is not None:
+            _xs=[];_ys=[];_zs=[]
+            for _vv in _rp.bound_box:
+                _wv = _rp.matrix_world @ Vector(_vv)
+                _xs.append(_wv.x);_ys.append(_wv.y);_zs.append(_wv.z)
+            print(f"READOUT_PLANE_SIZE: ({max(_xs)-min(_xs):.4f}, {max(_ys)-min(_ys):.4f}, {max(_zs)-min(_zs):.4f})", flush=True)
+            from bpy_extras.object_utils import world_to_camera_view as _w2cv2
+            _xs2=[];_ys2=[]
+            for _vv in _rp.bound_box:
+                _wv = _rp.matrix_world @ Vector(_vv)
+                _ndc = _w2cv2(bpy.context.scene, cam, _wv)
+                _xs2.append(_ndc.x);_ys2.append(_ndc.y)
+            _rx0 = int(min(_xs2)*_w); _rx1 = int(max(_xs2)*_w)
+            _ry0 = int((1.0-max(_ys2))*_h); _ry1 = int((1.0-min(_ys2))*_h)
+            print(f"READOUT_PLANE_BBOX: px x={_rx0}..{_rx1} y={_ry0}..{_ry1}", flush=True)
     unhide_all()
 
     if v == 'control_panel':
@@ -1255,6 +1345,34 @@ def render_view(v):
             else:
                 print(f"STRAP_RAYCAST {sn}: None")
     return
+
+# Debug: objects with no material slot
+print('NO_MATERIAL_OBJECTS:')
+for o in bpy.context.scene.objects:
+    if o.type != 'MESH': continue
+    if not o.data.materials or len(o.data.materials) == 0 or o.data.materials[0] is None:
+        print(f'  {o.name}')
+print('DEFAULT_MATERIAL_OBJECTS:')
+for o in bpy.context.scene.objects:
+    if o.type != 'MESH': continue
+    if o.data.materials and o.data.materials[0] is not None:
+        mname = o.data.materials[0].name
+        if mname == 'Material' or mname.startswith('Material.'):
+            print(f'  {o.name}: {mname}')
+# White disc debug: objects within 30mm of castor 0 hub centre
+print('NEAR_HUB_0:')
+_hub_center = (0.33, 0.0, 0.0375)
+for o in bpy.context.scene.objects:
+    if o.type != 'MESH': continue
+    oc = o.matrix_world @ ((Vector(o.bound_box[0]) + Vector(o.bound_box[6]))/2)
+    d = (Vector(oc) - Vector(_hub_center)).length
+    if d < 0.030:
+        matname = o.data.materials[0].name if (o.data.materials and o.data.materials[0]) else 'NONE'
+        xs=[];ys=[];zs=[]
+        for vv in o.bound_box:
+            wv = o.matrix_world @ Vector(vv)
+            xs.append(wv.x); ys.append(wv.y); zs.append(wv.z)
+        print(f'  {o.name}: mat={matname} center=({oc.x:.4f},{oc.y:.4f},{oc.z:.4f}) bbox=({min(xs):.4f},{min(ys):.4f},{min(zs):.4f}) to ({max(xs):.4f},{max(ys):.4f},{max(zs):.4f})')
 
 if view:
     render_view(view)
