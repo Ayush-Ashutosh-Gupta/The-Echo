@@ -38,7 +38,7 @@
   #dbg { max-width: 340px; color: #6b7785; font-size: 10px; letter-spacing: 0.04em; text-transform: none;
     line-height: 1.5; word-break: break-word; display: none; }
 
-  #sidebar { position: fixed; top: 0; left: 0; bottom: 0; width: 230px; z-index: 6;
+  #sidebar { position: fixed; top: 0; left: 0; bottom: 0; width: 230px; box-sizing: border-box; z-index: 6;
     background: rgba(8, 12, 18, 0.92); border-right: 1px solid rgba(62,230,196,0.18);
     backdrop-filter: blur(10px); padding: 16px 12px; overflow-y: auto; font-size: 12px; }
   #sidebar h2 { font-size: 11px; letter-spacing: 0.22em; text-transform: uppercase;
@@ -68,7 +68,7 @@
 <div id="sidebar"><h2>Models</h2><div id="modelList">Loading list…</div></div>
 
 <div class="bar top">
-  <div class="tag"><b>THE ECHO</b><span class="dot">//</span> Oganesson Studios <span class="dot">//</span> P1-01 Serum Chair</div>
+  <div class="tag"><b>THE ECHO</b><span class="dot">//</span> Oganesson Studios <span class="dot">//</span> <span id="modelTag">Loading</span></div>
 </div>
 <div id="hint">Drag to turn &nbsp;·&nbsp; pinch to zoom</div>
 <div class="bar bottom">
@@ -143,8 +143,10 @@ try {
   throw e;
 }
 const stage = document.getElementById('stage');
+const viewW = () => Math.max(320, innerWidth - 230);
+const viewH = () => innerHeight;
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
-renderer.setSize(innerWidth, innerHeight);
+renderer.setSize(viewW(), viewH());
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.05;
 stage.appendChild(renderer.domElement);
@@ -162,7 +164,7 @@ rim.position.set(-2.5, 2.0, -2.8);
 scene.add(rim);
 scene.add(new THREE.HemisphereLight(0xbfd4e6, 0x1a1410, 0.55));
 
-const camera = new THREE.PerspectiveCamera(38, innerWidth / innerHeight, 0.01, 100);
+const camera = new THREE.PerspectiveCamera(38, viewW() / viewH(), 0.01, 100);
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true;
 controls.dampingFactor = 0.07;
@@ -186,11 +188,25 @@ window.__echoSetHome = setView;
 
 const loader = new GLTFLoader();
 const onLoad = (gltf) => {
+  if (loadToken !== currentToken) return;
+  if (root) {
+    scene.remove(root);
+    root.traverse(o => {
+      if (o.isMesh) {
+        if (o.geometry) o.geometry.dispose();
+        if (Array.isArray(o.material)) o.material.forEach(m => m && m.dispose());
+        else if (o.material) o.material.dispose();
+      }
+    });
+    root = null;
+    mats.length = 0;
+  }
   root = gltf.scene;
   const box = new THREE.Box3().setFromObject(root);
   const size = box.getSize(new THREE.Vector3());
   const centre = box.getCenter(new THREE.Vector3());
-  const s = 1.36 / size.y;
+  const maxDim = Math.max(size.x, size.y, size.z) || 1;
+  const s = 1.36 / maxDim;
   root.scale.setScalar(s);
   root.position.sub(centre.multiplyScalar(s));
   root.position.y += 1.36 * 0.5;
@@ -204,7 +220,7 @@ const onLoad = (gltf) => {
     }
   });
   scene.add(root);
-  const r = Math.max(1.36, size.x * s, size.z * s);
+  const r = 1.36;
   homePos.set(1.55 * r, 0.92 * r, 1.70 * r);
   setView();
   stopLoad();
@@ -215,15 +231,22 @@ const onProgress = (e) => {
 };
 
 let currentFile = null;
+let currentToken = 0;
+let loadToken = 0;
 const groups = ['Shared', 'Part I', 'Part II', 'Part III', 'Part IV', 'Part V', 'Part VI'];
-function loadModel(file) {
-  if (!file) return;
+function loadModel(m) {
+  if (!m || !m.file) return;
+  const file = m.file;
   currentFile = file;
+  const tagEl = document.getElementById('modelTag');
+  if (tagEl) tagEl.textContent = m.name || file;
+  currentToken += 1;
+  const myToken = currentToken;
   msgEl.textContent = 'Loading model';
   ringEl.style.display = 'block';
   msgEl.style.display = 'block';
   errEl.style.display = 'none';
-  loader.load(file, onLoad, onProgress, (err) => {
+  loader.load(file, (gltf) => { loadToken = myToken; onLoad(gltf); }, onProgress, (err) => {
     window.__echoReady = true;
     ringEl.style.display = 'none';
     msgEl.style.display = 'none';
@@ -264,7 +287,7 @@ function renderSidebar(models) {
       item.onclick = () => {
         document.querySelectorAll('#sidebar .item').forEach(x => x.classList.remove('active'));
         item.classList.add('active');
-        loadModel(m.file);
+        loadModel(m);
       };
       grp.appendChild(item);
     });
@@ -301,9 +324,9 @@ document.getElementById('bClay').onclick = (e) => {
 document.getElementById('bView').onclick = setView;
 
 addEventListener('resize', () => {
-  camera.aspect = innerWidth / innerHeight;
+  camera.aspect = viewW() / viewH();
   camera.updateProjectionMatrix();
-  renderer.setSize(innerWidth, innerHeight);
+  renderer.setSize(viewW(), viewH());
 });
 
 (function tick() {
