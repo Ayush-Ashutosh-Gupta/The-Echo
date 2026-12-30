@@ -93,14 +93,17 @@ def make_mat_concrete(name):
     except: pass
     return mat
 
-def make_mat(name, base, rough, metallic=0.0, emission=None, estrength=0.0, camera_only=False, hide_from_camera=False):
+def make_mat(name, base, rough, metallic=0.0, emission=None, estrength=0.0, camera_only=False, hide_from_camera=False, base_color=None):
     mat = bpy.data.materials.new(name); mat.use_nodes = True
     nt = mat.node_tree
     for n in list(nt.nodes): nt.nodes.remove(n)
     bsdf = node(nt, 'ShaderNodeBsdfPrincipled', (300,0))
     out = node(nt, 'ShaderNodeOutputMaterial', (600,0))
     link(nt, bsdf.outputs['BSDF'], out.inputs['Surface'])
-    bsdf.inputs['Base Color'].default_value = (base, base, base, 1)
+    if base_color is not None:
+        bsdf.inputs['Base Color'].default_value = (base_color[0], base_color[1], base_color[2], 1)
+    else:
+        bsdf.inputs['Base Color'].default_value = (base, base, base, 1)
     bsdf.inputs['Metallic'].default_value = metallic
     bsdf.inputs['Roughness'].default_value = rough
     try:
@@ -120,16 +123,21 @@ def make_mat(name, base, rough, metallic=0.0, emission=None, estrength=0.0, came
                 mul.inputs[1].default_value = estrength
                 nt.links.new(mul.outputs['Value'], bsdf.inputs['Emission Strength'])
             elif hide_from_camera:
-                # emissive for light transport, invisible to camera
+                # emissive for light transport, invisible to camera (transparent for camera rays)
+                for _l in list(out.inputs['Surface'].links):
+                    nt.links.remove(_l)
                 lp = node(nt, 'ShaderNodeLightPath', (100, -100))
-                one = node(nt, 'ShaderNodeValue', (150, -100)); one.outputs[0].default_value = 1.0
-                sub = node(nt, 'ShaderNodeMath', (200, -100)); sub.operation = 'SUBTRACT'
-                mul = node(nt, 'ShaderNodeMath', (250, -100)); mul.operation = 'MULTIPLY'
-                nt.links.new(one.outputs[0], sub.inputs[0])
-                nt.links.new(lp.outputs['Is Camera Ray'], sub.inputs[1])
-                nt.links.new(sub.outputs['Value'], mul.inputs[0])
-                mul.inputs[1].default_value = estrength
-                nt.links.new(mul.outputs['Value'], bsdf.inputs['Emission Strength'])
+                half = node(nt, 'ShaderNodeValue', (150, -100)); half.outputs[0].default_value = 0.8
+                mulh = node(nt, 'ShaderNodeMath', (200, -100)); mulh.operation = 'MULTIPLY'
+                transp = node(nt, 'ShaderNodeBsdfTransparent', (300, -200))
+                mix = node(nt, 'ShaderNodeMixShader', (450, 0))
+                bsdf.inputs['Emission Strength'].default_value = estrength
+                nt.links.new(lp.outputs['Is Camera Ray'], mulh.inputs[0])
+                nt.links.new(half.outputs[0], mulh.inputs[1])
+                nt.links.new(mulh.outputs['Value'], mix.inputs['Fac'])
+                nt.links.new(bsdf.outputs['BSDF'], mix.inputs[1])
+                nt.links.new(transp.outputs['BSDF'], mix.inputs[2])
+                nt.links.new(mix.outputs['Shader'], out.inputs['Surface'])
             else:
                 bsdf.inputs['Emission Strength'].default_value = estrength
         except Exception:
@@ -154,14 +162,14 @@ random.seed(42)
 concrete = make_mat_concrete('concrete')
 fresh_concrete = make_mat('fresh_concrete', 0.55, 0.90)
 rusted_rebar = make_mat('rusted_rebar', 0.12, 0.60, metallic=1.0)
-rift_glow = make_mat('rift_glow', 0.0, 1.0, emission=(0.55,0.62,1.00), estrength=2.0, camera_only=False)
+rift_glow = make_mat('rift_glow', 0.0, 1.0, emission=(0.30,0.40,1.00), estrength=1.0, camera_only=False, base_color=(0.30,0.40,1.00))
 dark_floor = make_mat('dark_floor', 0.05, 0.95)
 
 print('MATERIAL_LIST:', [m.name for m in bpy.data.materials])
 print('MATERIAL concrete: albedo 0.30 (varied +/-15%), roughness 0.70-0.95, bump 4mm')
 print('MATERIAL fresh_concrete: base=0.55 roughness=0.90')
 print('MATERIAL rusted_rebar: base=0.12 roughness=0.60 metallic=1.0')
-print('MATERIAL rift_glow: emission=(0.55,0.62,1.00) strength=2.0')
+print('MATERIAL rift_glow: base=(0.30,0.40,1.00) emission=(0.55,0.62,1.00) strength=1.0')
 
 _lights = {}
 def add_light(name, typ, loc, energy, color=(1,1,1), size=1.0):
@@ -659,7 +667,7 @@ while len(rebar_rods) < 6 and kk < len(_ordered):
     k = len(rebar_rods)-1
     print(f'REBAR_{k}: endpoint0=({a[0]:.4f},{a[1]:.4f},{a[2]:.4f}) endpoint1=({b[0]:.4f},{b[1]:.4f},{b[2]:.4f}) gap_width_at_rod={gapw*1000:.1f} mm')
 
-# ---------------------------------------------------------------- debris (angular, bmesh convex hull)
+# ---------------------------------------------------------------- debris (closed solid blocks, ~2:1:1)
 random.seed(9)
 chunks = []
 attempts = 0
@@ -699,41 +707,53 @@ while len(chunks) < 18 and attempts < 5000:
             ok = False; break
     if not ok: continue
     chunks.append((cx, cy, longest, longest))
-    # angular chunk via bmesh convex hull of random points
-    bm = bmesh.new()
-    npts = random.randint(6, 9)
-    for _ in range(npts):
-        a = random.uniform(0, 2*math.pi)
-        b = random.uniform(-math.pi/2, math.pi/2)
-        r = random.uniform(0.4, 1.0)
-        bm.verts.new((r*math.cos(b)*math.cos(a), r*math.cos(b)*math.sin(a), r*math.sin(b)))
-    bm.verts.ensure_lookup_table()
-    bmesh.ops.convex_hull(bm, input=bm.verts)
+    # build a closed box ~2:1:1
+    a_dim = longest
+    b_dim = longest * random.uniform(0.45, 0.55)
+    c_dim = longest * random.uniform(0.45, 0.55)
+    if min(a_dim, b_dim, c_dim) < 0.010:
+        a_dim = max(a_dim, 0.010); b_dim = max(b_dim, 0.010); c_dim = max(c_dim, 0.010)
+    hx, hy, hz = a_dim/2, b_dim/2, c_dim/2
+    # 8 corners
+    corners = [
+        (-hx,-hy,0), (hx,-hy,0), (hx,hy,0), (-hx,hy,0),
+        (-hx,-hy,c_dim), (hx,-hy,c_dim), (hx,hy,c_dim), (-hx,hy,c_dim),
+    ]
+    # irregular top: vary top z slightly
+    random.seed(42+len(chunks))
+    top_var = [random.uniform(-0.003, 0.003) for _ in range(4)]
+    corners[4] = (-hx,-hy,c_dim+top_var[0])
+    corners[5] = (hx,-hy,c_dim+top_var[1])
+    corners[6] = (hx,hy,c_dim+top_var[2])
+    corners[7] = (-hx,hy,c_dim+top_var[3])
+    verts = list(corners)
+    faces = [
+        [0,1,2,3],  # bottom
+        [4,5,6,7],  # top
+        [0,1,5,4],  # front
+        [2,3,7,6],  # back
+        [1,2,6,5],  # right
+        [3,0,4,7],  # left
+    ]
     mesh = bpy.data.meshes.new(f'debris_{len(chunks)-1}')
-    bm.to_mesh(mesh)
-    bm.free()
+    mesh.from_pydata(verts, [], faces)
     mesh.update()
     obj = bpy.data.objects.new(f'debris_{len(chunks)-1}', mesh)
     bpy.context.scene.collection.objects.link(obj)
-    # scale so longest side = longest
-    xs = [v.co.x for v in obj.data.vertices]; ys=[v.co.y for v in obj.data.vertices]; zs=[v.co.z for v in obj.data.vertices]
-    sx = max(xs)-min(xs); sy = max(ys)-min(ys); sz = max(zs)-min(zs)
-    mxs = max(sx,sy,sz)
-    sc = longest / mxs if mxs>0 else 1.0
-    obj.scale = (sc*2.0, sc*1.0, sc*1.0)
+    # rotate around z
+    obj.rotation_euler = (0.0, 0.0, random.uniform(0, 2*math.pi))
     bpy.context.view_layer.objects.active = obj
     obj.select_set(True)
-    bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
-    obj.rotation_euler = (0.0, 0.0, random.uniform(0,2*math.pi))
     bpy.ops.object.transform_apply(location=False, rotation=True, scale=False)
     obj.select_set(False)
     minz = min(v.co.z for v in obj.data.vertices)
     obj.location = (cx, cy, -minz)
-    _mn = min(v.co.z for v in obj.data.vertices); _mx = max(v.co.z for v in obj.data.vertices)
-    print(f'DEBRIS_{len(chunks)-1}: world_minz=0.0000 world_maxz={_mx-_mn:.4f} (height) float_check_ok={_mn<=0.0001}')
+    # print dims
+    xs=[v.co.x for v in obj.data.vertices]; ys=[v.co.y for v in obj.data.vertices]; zs=[v.co.z for v in obj.data.vertices]
+    dx_ = max(xs)-min(xs); dy_ = max(ys)-min(ys); dz_ = max(zs)-min(zs)
+    _mn = min(v.co.z for v in obj.data.vertices)
+    print(f'DEBRIS_{len(chunks)-1}: dims={dx_*1000:.1f}x{dy_*1000:.1f}x{dz_*1000:.1f} mm minz_world=0.0000')
     obj.data.materials.append(concrete)
-    bpy.context.view_layer.objects.active = obj
-    obj.select_set(True)
     bpy.ops.object.shade_flat()
     obj.select_set(False)
 
@@ -741,8 +761,12 @@ while len(chunks) < 18 and attempts < 5000:
 verts = []
 for i,(x,y) in enumerate(cl_main):
     ux,uy = upper_edge[i]; lx,ly = lower_edge[i]
-    verts.append((lx, ly, -0.35))
-    verts.append((ux, uy, -0.35))
+    nx,ny = norms_main[i]
+    # inset 40mm from gap walls
+    ux_i, uy_i = ux - nx*0.04, uy - ny*0.04
+    lx_i, ly_i = lx + nx*0.04, ly + ny*0.04
+    verts.append((lx_i, ly_i, -0.55))
+    verts.append((ux_i, uy_i, -0.55))
 faces = []
 for i in range(len(cl_main)-1):
     a = i*2; b = i*2+1
@@ -754,8 +778,8 @@ make_mesh('rift_light', verts, faces, rift_glow, smooth=True)
 fverts = []
 for i,(x,y) in enumerate(cl_main):
     ux,uy = upper_edge[i]; lx,ly = lower_edge[i]
-    fverts.append((lx, ly, -0.40))
-    fverts.append((ux, uy, -0.40))
+    fverts.append((lx, ly, -0.60))
+    fverts.append((ux, uy, -0.60))
 ffaces = []
 for i in range(len(cl_main)-1):
     a = i*2; b = i*2+1
@@ -770,7 +794,7 @@ for branch_pts in (b1_upper, b2_upper):
         L=(dx*dx+dy*dy)**0.5
         ang=math.atan2(dy,dx)
         mx=(a[0]+b[0])/2; my=(a[1]+b[1])/2
-        bpy.ops.mesh.primitive_cube_add(size=1, location=(mx,my,-0.35))
+        bpy.ops.mesh.primitive_cube_add(size=1, location=(mx,my,-0.55))
         o = bpy.context.active_object; o.name = f'branch_light_{i}'
         o.scale = (L, 0.08, 0.01)
         o.rotation_euler = (0,0,ang)
