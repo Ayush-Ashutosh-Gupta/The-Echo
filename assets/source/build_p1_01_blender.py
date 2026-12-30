@@ -327,19 +327,6 @@ def make_dial_paper(name):
     return mat
 
 matte_black = make_matte_black('matte_black')
-# Tyre variant for castor views: mid dark grey (value 0.12, roughness 0.85)
-tyre_grey = bpy.data.materials.new('tyre_grey'); tyre_grey.use_nodes = True
-_tnt = tyre_grey.node_tree
-for _n in list(_tnt.nodes): _tnt.nodes.remove(_n)
-_bsdf = node(_tnt, 'ShaderNodeBsdfPrincipled', (300,0))
-_out = node(_tnt, 'ShaderNodeOutputMaterial', (600,0))
-link(_tnt, _bsdf.outputs['BSDF'], _out.inputs['Surface'])
-_bsdf.inputs['Base Color'].default_value = (0.14, 0.14, 0.14, 1)
-_bsdf.inputs['Metallic'].default_value = 0.0
-_bsdf.inputs['Roughness'].default_value = 0.85
-try:
-    _bsdf.inputs['Specular IOR Level'].default_value = 0.0
-except: pass
 rubber = make_rubber('rubber')
 dark_steel = make_dark_steel('dark_steel')
 steel = make_steel('steel')
@@ -577,11 +564,11 @@ def add_light(name, typ, loc, energy, color=(1,1,1), size=1.0):
     return l
 
 # Key light: large area 120W at 1.5m
-key = add_light('key', 'AREA', (-0.9, -0.9, 1.6), 1400, (1,1,1), size=1.5)
+key = add_light('key', 'AREA', (0, 0, 1.5), 400, (1,1,1), size=1.5)
 # Fill light: 150W from front right
-fill = add_light('fill', 'AREA', (1.0, 1.0, 1.0), 750, (1,1,1), size=1.0)
+fill = add_light('fill', 'AREA', (-1.0, 1.0, 1.0), 150, (1,1,1), size=1.0)
 # Rim light: 250W from behind
-rim = add_light('rim', 'AREA', (0.0, 1.6, 1.0), 1000, (1,1,1), size=1.0)
+rim = add_light('rim', 'AREA', (0.0, 1.6, 1.0), 250, (1,1,1), size=1.0)
 
 world = bpy.context.scene.world; world.use_nodes = True
 wn = world.node_tree
@@ -594,9 +581,9 @@ bg = wn.nodes.new('ShaderNodeBackground')
 outw = wn.nodes.new('ShaderNodeOutputWorld')
 grad.gradient_type = 'LINEAR'
 ramp.color_ramp.elements[0].position = 0.0
-ramp.color_ramp.elements[0].color = (0.38, 0.38, 0.38, 1)
+ramp.color_ramp.elements[0].color = (0.34, 0.34, 0.34, 1)
 ramp.color_ramp.elements[1].position = 1.0
-ramp.color_ramp.elements[1].color = (0.38, 0.38, 0.38, 1)
+ramp.color_ramp.elements[1].color = (0.34, 0.34, 0.34, 1)
 wn.links.new(texc.outputs['Generated'], grad.inputs['Vector'])
 wn.links.new(grad.outputs['Fac'], ramp.inputs['Fac'])
 wn.links.new(ramp.outputs['Color'], bg.inputs['Color'])
@@ -633,7 +620,7 @@ for i in range(NLEGS):
     bpy.data.objects.remove(_inner)
     # No bevel on tyre: flat annulus, flat vertical sidewall (no concave dish)
     if _tyre.data.materials: _tyre.data.materials.clear()
-    _tyre.data.materials.append(tyre_grey)
+    _tyre.data.materials.append(matte_black)
     # Centreline groove: 3mm wide, 1.5mm deep (box embedded)
     bpy.ops.mesh.primitive_cube_add(size=1, location=(x, y, 0.0375))
     _groove = bpy.context.active_object; _groove.name = f'castor_{i}_groove'
@@ -843,14 +830,18 @@ for side in (-1, 1):
     box(f'jaw_rear_{side}', 0.025, 0.015, 0.020, loc=(x, -0.38, 1.10), mat=steel, bevel=BEVEL_W)
     cyl(f'clamp_screw_{side}', 0.003, 0.015, loc=(x, -0.34, 1.08), mat=steel, seg=12)
 
-# ---------------------------------------------------------------- armrests (rebuilt, no diagonal tubes)
-for side in (-1, 1):
-    x = side * 0.30
-    # Vertical support post r12 from seat frame to z0.78
-    cyl(f'arm_post_{side}', 0.012, 0.33, loc=(x, 0, 0.635), mat=matte_black, seg=24)
-    box(f'arm_bar_{side}', 0.20, 0.03, 0.02, loc=(x, 0, 0.78), mat=matte_black, bevel=BEVEL_W)
-    # Arm pad 300x80x60 with 20mm rounds on top
-    box(f'arm_pad_{side}', 0.30, 0.08, 0.06, loc=(x, 0, 0.82), mat=matte_black, bevel=0.020, subdiv=2)
+# ---------------------------------------------------------------- armrests (long axis front to back)
+# plain side (left)
+cyl('arm_post_plain', 0.012, 0.33, loc=(-0.30, 0, 0.635), mat=matte_black, seg=24)
+box('arm_bar_plain', 0.03, 0.20, 0.02, loc=(-0.30, 0, 0.78), mat=matte_black, bevel=BEVEL_W)
+box('arm_pad_plain', 0.08, 0.30, 0.06, loc=(-0.30, 0, 0.82), mat=matte_black, bevel=0.020, subdiv=2)
+# panel side (right)
+cyl('arm_post_panel', 0.012, 0.33, loc=(0.30, 0, 0.635), mat=matte_black, seg=24)
+box('arm_bar_panel', 0.03, 0.20, 0.02, loc=(0.30, 0, 0.78), mat=matte_black, bevel=BEVEL_W)
+box('arm_pad_panel', 0.20, 0.30, 0.06, loc=(0.30, 0, 0.82), mat=matte_black, bevel=0.020, subdiv=2)
+print('PAD_PLAIN: 0.08 x 0.30 x 0.06 m (X,Y,Z)', flush=True)
+print('PAD_PANEL: 0.20 x 0.30 x 0.06 m (X,Y,Z)', flush=True)
+print('BAR_PLAIN: 0.03 x 0.20 x 0.02 m (X,Y,Z)', flush=True)
 
 # Control panel housing sits flat on right arm pad
 cp_cx, cp_cy, cp_cz = 0.30, 0.0, 0.86
@@ -1219,6 +1210,7 @@ CLOSEUP_TARGETS = {
     'gauge_close': {'gauge_bezel','gauge_dial','gauge_face_plane','gauge_pin','gauge_needle','gauge_hub_cap'},
     'castor_close': set(o.name for o in bpy.context.scene.objects if o.type=='MESH' and (o.name.startswith('castor_0') or o.name in ('swivel_plate_0','swivel_housing_0','swivel_stem_0','swivel_collar_0'))),
     'castor_side': set(o.name for o in bpy.context.scene.objects if o.type=='MESH' and (o.name.startswith('castor_0') or o.name in ('swivel_plate_0','swivel_housing_0','swivel_stem_0','swivel_collar_0'))),
+    'arm_close': set(o.name for o in bpy.context.scene.objects if o.type=='MESH' and (o.name.startswith('arm_') or o.name.startswith('panel_') or o.name.startswith('screw_'))),
     'vial_close': set(o.name for o in bpy.context.scene.objects if o.type=='MESH' and (o.name in ('vial_wall_0','vial_inner_0','vial_bottom_0','vial_rim_0','vial_serum_0','vial_meniscus_0','vial_cap_0') or o.name.startswith('vial_rib_0') or o.name.startswith('vial_septum_0') or o.name.startswith('needle_0') or o.name.startswith('ring_holder_0'))),
     'drip_chamber': set(o.name for o in bpy.context.scene.objects if o.type=='MESH' and (o.name == 'drip_chamber' or o.name == 'drip_hose')),
     'buckle_close': set(o.name for o in bpy.context.scene.objects if o.type=='MESH' and o.name.startswith('lap_buckle_0')),
@@ -1227,7 +1219,7 @@ CLOSEUP_TARGETS = {
 name_map = {'hero_front':'hero_front.png','seat_straps':'seat_straps.png','head_clamp':'head_clamp.png',
     'serum_rig':'serum_rig.png','control_panel':'control_panel.png','base_wheels':'base_wheels.png',
     'hero_dark':'hero_dark.png','panel_close':'panel_close.png','gauge_close':'gauge_close.png',
-    'castor_close':'castor_close.png','castor_side':'castor_side.png','vial_close':'vial_close.png','buckle_close':'buckle_close.png',
+    'castor_close':'castor_close.png','castor_side':'castor_side.png','arm_close':'arm_close.png','vial_close':'vial_close.png','buckle_close':'buckle_close.png',
     'drip_chamber':'drip_chamber.png'}
 
 view = None
@@ -1281,6 +1273,10 @@ def frame_bbox(v, target_names, fov_deg=50, coverage=0.78):
         az = math.radians(270); el = math.radians(10)
         d = Vector((math.cos(az)*math.cos(el), math.sin(az)*math.cos(el), math.sin(el))).normalized()
         print(f'CAMERA_ANGLES {v}: azimuth=270 deg elevation=10 deg')
+    elif v == 'arm_close':
+        az = math.radians(225); el = math.radians(35)
+        d = Vector((math.cos(az)*math.cos(el), math.sin(az)*math.cos(el), math.sin(el))).normalized()
+        print(f'CAMERA_ANGLES {v}: azimuth=225 deg elevation=35 deg')
     elif v == 'vial_close':
         d = Vector((0, -1, 0.2)).normalized()
     elif v == 'drip_chamber':
@@ -1762,10 +1758,15 @@ for _o in sorted(bpy.context.scene.objects, key=lambda o: o.name):
 if view:
     render_view(view)
 else:
-    for v in ['castor_close','castor_side']:
+    for v in ['castor_close','castor_side','arm_close','hero_front']:
         render_view(v)
 
 # Floaters check
+print("CASTOR_OBJECT_LIST:")
+for _o in sorted(bpy.context.scene.objects, key=lambda o: o.name):
+    if _o.type=='MESH' and ('castor' in _o.name or 'swivel' in _o.name):
+        print(f"  {_o.name}", flush=True)
+print("CASTOR_OBJECT_LIST_END", flush=True)
 print("FLOATERS_CHECK:")
 all_meshes = [o for o in bpy.context.scene.objects if o.type == 'MESH' and o.name != 'floor']
 floaters = []
