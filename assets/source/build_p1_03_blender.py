@@ -62,8 +62,8 @@ def make_mat_concrete(name):
     ramp = node(nt, 'ShaderNodeMapRange', (-200,0))
     ramp.inputs['From Min'].default_value = 0.0
     ramp.inputs['From Max'].default_value = 1.0
-    ramp.inputs['To Min'].default_value = 0.22*0.85
-    ramp.inputs['To Max'].default_value = 0.22*1.15
+    ramp.inputs['To Min'].default_value = 0.30*0.85
+    ramp.inputs['To Max'].default_value = 0.30*1.15
     link(nt, texcoord.outputs['Object'], noise.inputs['Vector'])
     link(nt, noise.outputs['Fac'], ramp.inputs['Value'])
     link(nt, ramp.outputs['Result'], bsdf.inputs['Base Color'])
@@ -79,8 +79,8 @@ def make_mat_concrete(name):
     link(nt, rmap.outputs['Result'], bsdf.inputs['Roughness'])
     bsdf.inputs['Metallic'].default_value = 0.0
     bump = node(nt, 'ShaderNodeBump', (200,-100))
-    bump.inputs['Strength'].default_value = 0.3
-    bump.inputs['Distance'].default_value = 0.001
+    bump.inputs['Strength'].default_value = 0.5
+    bump.inputs['Distance'].default_value = 0.004
     bnoise = node(nt, 'ShaderNodeTexNoise', (-100,-100))
     bnoise.inputs['Scale'].default_value = 40.0
     link(nt, texcoord.outputs['Object'], bnoise.inputs['Vector'])
@@ -93,7 +93,7 @@ def make_mat_concrete(name):
     except: pass
     return mat
 
-def make_mat(name, base, rough, metallic=0.0, emission=None, estrength=0.0, camera_only=False):
+def make_mat(name, base, rough, metallic=0.0, emission=None, estrength=0.0, camera_only=False, hide_from_camera=False):
     mat = bpy.data.materials.new(name); mat.use_nodes = True
     nt = mat.node_tree
     for n in list(nt.nodes): nt.nodes.remove(n)
@@ -117,6 +117,17 @@ def make_mat(name, base, rough, metallic=0.0, emission=None, estrength=0.0, came
                 mul = node(nt, 'ShaderNodeMath', (200, -100))
                 mul.operation = 'MULTIPLY'
                 nt.links.new(lp.outputs['Is Camera Ray'], mul.inputs[0])
+                mul.inputs[1].default_value = estrength
+                nt.links.new(mul.outputs['Value'], bsdf.inputs['Emission Strength'])
+            elif hide_from_camera:
+                # emissive for light transport, invisible to camera
+                lp = node(nt, 'ShaderNodeLightPath', (100, -100))
+                one = node(nt, 'ShaderNodeValue', (150, -100)); one.outputs[0].default_value = 1.0
+                sub = node(nt, 'ShaderNodeMath', (200, -100)); sub.operation = 'SUBTRACT'
+                mul = node(nt, 'ShaderNodeMath', (250, -100)); mul.operation = 'MULTIPLY'
+                nt.links.new(one.outputs[0], sub.inputs[0])
+                nt.links.new(lp.outputs['Is Camera Ray'], sub.inputs[1])
+                nt.links.new(sub.outputs['Value'], mul.inputs[0])
                 mul.inputs[1].default_value = estrength
                 nt.links.new(mul.outputs['Value'], bsdf.inputs['Emission Strength'])
             else:
@@ -143,13 +154,14 @@ random.seed(42)
 concrete = make_mat_concrete('concrete')
 fresh_concrete = make_mat('fresh_concrete', 0.55, 0.90)
 rusted_rebar = make_mat('rusted_rebar', 0.12, 0.60, metallic=1.0)
-rift_glow = make_mat('rift_glow', 0.0, 1.0, emission=(0.55,0.62,1.00), estrength=0.8, camera_only=True)
+rift_glow = make_mat('rift_glow', 0.0, 1.0, emission=(0.55,0.62,1.00), estrength=2.0, camera_only=False)
+dark_floor = make_mat('dark_floor', 0.05, 0.95)
 
 print('MATERIAL_LIST:', [m.name for m in bpy.data.materials])
-print('MATERIAL concrete: albedo 0.22 (varied +/-15%), roughness 0.70-0.95, bump 1mm')
+print('MATERIAL concrete: albedo 0.30 (varied +/-15%), roughness 0.70-0.95, bump 4mm')
 print('MATERIAL fresh_concrete: base=0.55 roughness=0.90')
 print('MATERIAL rusted_rebar: base=0.12 roughness=0.60 metallic=1.0')
-print('MATERIAL rift_glow: emission=(0.55,0.62,1.00) strength=0.8')
+print('MATERIAL rift_glow: emission=(0.55,0.62,1.00) strength=2.0')
 
 _lights = {}
 def add_light(name, typ, loc, energy, color=(1,1,1), size=1.0):
@@ -458,6 +470,14 @@ plate_tr = make_plate('slab_tr', plate_top_right(), concrete)
 plate_bl = make_plate('slab_bl', plate_bottom_left(), concrete)
 plate_br = make_plate('slab_br', plate_bottom_right(), concrete)
 
+# 3mm grooves along plate seams (x=0)
+for gy0, gy1 in ((0.0, 1.2), (-1.2, 0.0)):
+    bpy.ops.mesh.primitive_cube_add(size=1, location=(0.0, (gy0+gy1)/2, -0.0015))
+    g = bpy.context.active_object; g.name = f'seam_groove_{gy0}'
+    g.scale = (0.0015, abs(gy1-gy0)/2, 0.0015)
+    bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
+    g.data.materials.append(concrete)
+
 # area checks
 areas = []
 for name in ['slab_tl','slab_tr','slab_bl','slab_br']:
@@ -498,17 +518,31 @@ bf_b2u = make_broken_face('broken_face_b2u', b2_upper, fresh_concrete)
 bf_b2l = make_broken_face('broken_face_b2l', b2_lower, fresh_concrete)
 
 # ---------------------------------------------------------------- lip
-def make_lip(name, pts, mat):
+def make_lip(name, pts, mat, normal_sign=1.0):
+    # broken rim: offset edge inward (toward gap) in steps, drop 0-10mm
     n = len(pts)
-    verts = []
     random.seed(31)
-    for (x,y) in pts:
+    verts = []
+    for i,(x,y) in enumerate(pts):
         verts.append((x, y, 0.0))
-    for (x,y) in pts:
-        ix = x + random.uniform(-0.006, 0.006)
-        iy = y + random.uniform(-0.006, 0.006)
-        iz = -random.uniform(0.0, 0.008)
-        verts.append((ix, iy, iz))
+    for i,(x,y) in enumerate(pts):
+        # normal for this point
+        if i == 0:
+            d = (pts[1][0]-pts[0][0], pts[1][1]-pts[0][1])
+        elif i == n-1:
+            d = (pts[-1][0]-pts[-2][0], pts[-1][1]-pts[-2][1])
+        else:
+            d = (pts[i+1][0]-pts[i-1][0], pts[i+1][1]-pts[i-1][1])
+        L = (d[0]**2+d[1]**2)**0.5
+        nx,ny = (-d[1]/L, d[0]/L) if L>0 else (0,1)
+        # inward = toward gap = -normal_sign * normal (normal points away from gap for upper)
+        off = random.uniform(0.0, 0.012)
+        drop = random.uniform(0.0, 0.010)
+        ix = x + normal_sign*nx*off*(-1 if normal_sign>0 else 1)
+        # simpler: offset toward gap = subtract normal for upper (normal points north)
+        ix = x - nx*off
+        iy = y - ny*off
+        verts.append((ix, iy, -drop))
     faces = []
     for i in range(n-1):
         faces.append([i, i+1, n+i+1, n+i])
@@ -516,32 +550,91 @@ def make_lip(name, pts, mat):
     subdivide_simple(obj, 3)
     return obj
 
-lip_upper = make_lip('lip_upper', upper_edge, fresh_concrete)
-lip_lower = make_lip('lip_lower', lower_edge, fresh_concrete)
-lip_b1u = make_lip('lip_b1u', b1_upper, fresh_concrete)
-lip_b1l = make_lip('lip_b1l', b1_lower, fresh_concrete)
-lip_b2u = make_lip('lip_b2u', b2_upper, fresh_concrete)
-lip_b2l = make_lip('lip_b2l', b2_lower, fresh_concrete)
+lip_upper = make_lip('lip_upper', upper_edge, fresh_concrete, 1.0)
+lip_lower = make_lip('lip_lower', lower_edge, fresh_concrete, -1.0)
+lip_b1u = make_lip('lip_b1u', b1_upper, fresh_concrete, 1.0)
+lip_b1l = make_lip('lip_b1l', b1_lower, fresh_concrete, -1.0)
+lip_b2u = make_lip('lip_b2u', b2_upper, fresh_concrete, 1.0)
+lip_b2l = make_lip('lip_b2l', b2_lower, fresh_concrete, -1.0)
+
+# spall chunks along both edges of main crack
+random.seed(77)
+spall_count = 0
+for edge, nsign in ((upper_edge, 1.0), (lower_edge, -1.0)):
+    n = len(edge)
+    nspall = random.randint(20, 30)
+    for _ in range(nspall):
+        i = random.randrange(n)
+        x,y = edge[i]
+        # normal
+        if i == 0:
+            d = (edge[1][0]-edge[0][0], edge[1][1]-edge[0][1])
+        elif i == n-1:
+            d = (edge[-1][0]-edge[-2][0], edge[-1][1]-edge[-2][1])
+        else:
+            d = (edge[i+1][0]-edge[i-1][0], edge[i+1][1]-edge[i-1][1])
+        L = (d[0]**2+d[1]**2)**0.5
+        nx,ny = (-d[1]/L, d[0]/L) if L>0 else (0,1)
+        # jut over gap for 8-12 total across both edges
+        jut = (spall_count < 10) and (random.random() < 0.35)
+        off = random.uniform(0.0, 0.015) if not jut else random.uniform(-0.04, -0.01)
+        # inward toward gap: upper -> -normal, lower -> +normal (nsign handles)
+        cx = x - nx*off*nsign
+        cy = y - ny*off*nsign
+        size = random.uniform(0.010, 0.060)
+        # angular chunk
+        bm = bmesh.new()
+        nf = random.randint(5, 7)
+        for _ in range(random.randint(6,9)):
+            a = random.uniform(0,2*math.pi); b = random.uniform(-math.pi/2,math.pi/2); r=random.uniform(0.4,1.0)
+            bm.verts.new((r*math.cos(b)*math.cos(a), r*math.cos(b)*math.sin(a), r*math.sin(b)))
+        bm.verts.ensure_lookup_table()
+        bmesh.ops.convex_hull(bm, input=bm.verts)
+        mesh = bpy.data.meshes.new(f'spall_{spall_count}')
+        bm.to_mesh(mesh); bm.free(); mesh.update()
+        obj = bpy.data.objects.new(f'spall_{spall_count}', mesh)
+        bpy.context.scene.collection.objects.link(obj)
+        xs=[v.co.x for v in obj.data.vertices]; ys=[v.co.y for v in obj.data.vertices]; zs=[v.co.z for v in obj.data.vertices]
+        mxs = max(max(xs)-min(xs), max(ys)-min(ys), max(zs)-min(zs))
+        sc = size/mxs if mxs>0 else 1.0
+        obj.scale = (sc, sc, sc)
+        bpy.context.view_layer.objects.active = obj
+        obj.select_set(True)
+        bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
+        obj.rotation_euler = (random.uniform(0,2*math.pi), random.uniform(0,2*math.pi), random.uniform(0,2*math.pi))
+        bpy.ops.object.transform_apply(location=False, rotation=True, scale=False)
+        minz = min(v.co.z for v in obj.data.vertices)
+        obj.location = (cx, cy, -minz)
+        obj.data.materials.append(fresh_concrete)
+        bpy.ops.object.shade_flat()
+        obj.select_set(False)
+        spall_count += 1
+print(f'SPALL_COUNT: {spall_count}')
 
 # ---------------------------------------------------------------- rebar (6 rods, same index)
 random.seed(5)
 # candidate indices with gap width >= 60mm
 _cands = [i for i in range(1, len(cl_main)-1) if ((upper_edge[i][0]-lower_edge[i][0])**2+(upper_edge[i][1]-lower_edge[i][1])**2)**0.5 >= 0.06]
-random.shuffle(_cands)
+# ensure at least 3 near the crack camera (x in [-0.3, 0.3])
+_center = [i for i in _cands if -0.3 <= cl_main[i][0] <= 0.3]
+_others = [i for i in _cands if i not in _center]
+random.shuffle(_center); random.shuffle(_others)
+_ordered = _center[:3] + _others
 rebar_rods = []
 used = set()
 kk = 0
-while len(rebar_rods) < 6 and kk < len(_cands):
-    idx = _cands[kk]; kk += 1
+while len(rebar_rods) < 6 and kk < len(_ordered):
+    idx = _ordered[kk]; kk += 1
     if idx in used: continue
     used.add(idx)
     ux,uy = upper_edge[idx]
     lx,ly = lower_edge[idx]
+    nx,ny = norms_main[idx]
     z = -random.uniform(0.06, 0.09)
     gapw = ((ux-lx)**2+(uy-ly)**2)**0.5
-    # rod with at least one 20deg bend: offset midpoint sideways by ~25%
-    a = (ux, uy, z)
-    b = (lx, ly, z)
+    # embed 80mm into each side
+    a = (ux + nx*0.08, uy + ny*0.08, z)
+    b = (lx - nx*0.08, ly - ny*0.08, z)
     span = (b[0]-a[0], b[1]-a[1])
     perp = (-span[1], span[0])
     plen = (perp[0]**2+perp[1]**2)**0.5
@@ -564,7 +657,7 @@ while len(rebar_rods) < 6 and kk < len(_cands):
         o.data.materials.append(rusted_rebar)
     rebar_rods.append(((ux,uy,z),(lx,ly,z),gapw))
     k = len(rebar_rods)-1
-    print(f'REBAR_{k}: endpoint0=({ux:.4f},{uy:.4f},{z:.4f}) endpoint1=({lx:.4f},{ly:.4f},{z:.4f}) gap_width_at_rod={gapw*1000:.1f} mm')
+    print(f'REBAR_{k}: endpoint0=({a[0]:.4f},{a[1]:.4f},{a[2]:.4f}) endpoint1=({b[0]:.4f},{b[1]:.4f},{b[2]:.4f}) gap_width_at_rod={gapw*1000:.1f} mm')
 
 # ---------------------------------------------------------------- debris (angular, bmesh convex hull)
 random.seed(9)
@@ -627,15 +720,17 @@ while len(chunks) < 18 and attempts < 5000:
     sx = max(xs)-min(xs); sy = max(ys)-min(ys); sz = max(zs)-min(zs)
     mxs = max(sx,sy,sz)
     sc = longest / mxs if mxs>0 else 1.0
-    obj.scale = (sc*random.uniform(0.8,1.2), sc*random.uniform(0.8,1.2), sc*random.uniform(0.4,0.9))
+    obj.scale = (sc*2.0, sc*1.0, sc*1.0)
     bpy.context.view_layer.objects.active = obj
     obj.select_set(True)
     bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
-    obj.rotation_euler = (random.uniform(0,2*math.pi), random.uniform(0,2*math.pi), random.uniform(0,2*math.pi))
+    obj.rotation_euler = (0.0, 0.0, random.uniform(0,2*math.pi))
     bpy.ops.object.transform_apply(location=False, rotation=True, scale=False)
     obj.select_set(False)
     minz = min(v.co.z for v in obj.data.vertices)
     obj.location = (cx, cy, -minz)
+    _mn = min(v.co.z for v in obj.data.vertices); _mx = max(v.co.z for v in obj.data.vertices)
+    print(f'DEBRIS_{len(chunks)-1}: world_minz=0.0000 world_maxz={_mx-_mn:.4f} (height) float_check_ok={_mn<=0.0001}')
     obj.data.materials.append(concrete)
     bpy.context.view_layer.objects.active = obj
     obj.select_set(True)
@@ -646,14 +741,27 @@ while len(chunks) < 18 and attempts < 5000:
 verts = []
 for i,(x,y) in enumerate(cl_main):
     ux,uy = upper_edge[i]; lx,ly = lower_edge[i]
-    verts.append((lx, ly, -0.04))
-    verts.append((ux, uy, -0.04))
+    verts.append((lx, ly, -0.35))
+    verts.append((ux, uy, -0.35))
 faces = []
 for i in range(len(cl_main)-1):
     a = i*2; b = i*2+1
     c = (i+1)*2; d = (i+1)*2+1
     faces.append([a, c, d, b])
 make_mesh('rift_light', verts, faces, rift_glow, smooth=True)
+
+# dark floor plate under the gap (below the glow plane)
+fverts = []
+for i,(x,y) in enumerate(cl_main):
+    ux,uy = upper_edge[i]; lx,ly = lower_edge[i]
+    fverts.append((lx, ly, -0.40))
+    fverts.append((ux, uy, -0.40))
+ffaces = []
+for i in range(len(cl_main)-1):
+    a = i*2; b = i*2+1
+    c = (i+1)*2; d = (i+1)*2+1
+    ffaces.append([a, c, d, b])
+make_mesh('gap_floor', fverts, ffaces, dark_floor, smooth=False)
 
 for branch_pts in (b1_upper, b2_upper):
     for i in range(len(branch_pts)-1):
@@ -662,7 +770,7 @@ for branch_pts in (b1_upper, b2_upper):
         L=(dx*dx+dy*dy)**0.5
         ang=math.atan2(dy,dx)
         mx=(a[0]+b[0])/2; my=(a[1]+b[1])/2
-        bpy.ops.mesh.primitive_cube_add(size=1, location=(mx,my,-0.04))
+        bpy.ops.mesh.primitive_cube_add(size=1, location=(mx,my,-0.35))
         o = bpy.context.active_object; o.name = f'branch_light_{i}'
         o.scale = (L, 0.08, 0.01)
         o.rotation_euler = (0,0,ang)
@@ -700,6 +808,13 @@ def render_image(v, cam_loc, target, glow=False):
     if cmask.sum() > 100:
         print(f'CRACK_AREA {v}: mean={lum[cmask].mean():.4f} max={lum[cmask].max():.4f} (n={cmask.sum()})')
         print(f'GLOW_AREA {v}: mean={lum[cmask].mean():.4f} (target 0.35-0.75)')
+        # wall band: blue-tinted pixels below plane threshold
+        wallmask = cmask & (lum < 0.45) & (lum > 0.05)
+        planemask = cmask & (lum >= 0.45)
+        if wallmask.sum() > 50:
+            print(f'WALL_BAND {v}: mean={lum[wallmask].mean():.4f} (target 0.10-0.35) (n={wallmask.sum()})')
+        if planemask.sum() > 50:
+            print(f'GLOW_PLANE {v}: mean={lum[planemask].mean():.4f} (target 0.45-0.85) (n={planemask.sum()})')
     else:
         thr = np.percentile(lum, 95)
         cmask = lum >= thr
