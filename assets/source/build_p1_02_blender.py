@@ -262,35 +262,66 @@ pen_grip = cyl('pen_grip', 0.0045, 0.030, loc=(0.13-0.051, 0.0, 0.0085), rot=(0,
 pen_clip = box('pen_clip', 0.030, 0.004, 0.002, loc=(0.13-0.02, 0.0045, 0.0095), mat=steel, bevel=0.0005)
 
 # ---------------------------------------------------------------- folder
-folder = box('folder', 0.240, 0.320, 0.0015, loc=(-0.24, -0.05, 0.00075), mat=manila, bevel=0.002)
-tab = box('folder_tab', 0.018, 0.004, 0.0015, loc=(-0.24, 0.112, 0.00075), mat=manila, bevel=0.001)
+folder = box('folder', 0.240, 0.320, 0.0015, loc=(-0.30, -0.05, 0.00075), mat=manila, bevel=0.002)
+tab = box('folder_tab', 0.018, 0.004, 0.0015, loc=(-0.30, 0.112, 0.00075), mat=manila, bevel=0.001)
 for k in range(4):
-    sh = box(f'folder_sheet_{k}', 0.230, 0.310, 0.0003, loc=(-0.24, -0.05, 0.00075 + 0.0004*(k+1)), mat=paper, bevel=0.0)
+    sh = box(f'folder_sheet_{k}', 0.230, 0.310, 0.0003, loc=(-0.30, -0.05, 0.00075 + 0.0004*(k+1)), mat=paper, bevel=0.0)
 
 # ---------------------------------------------------------------- lanyard + badge (laid flat on desk)
-# curved lanyard strap on desk beside board (gentle curve)
-import math as _m
-P0 = (0.20, 0.13); P1 = (0.22, 0.00); P2 = (0.24, -0.13)
-N = 10
-seg_len = 0.040
-for i in range(N):
-    t = (i + 0.5) / N
-    bx = (1-t)**2*P0[0] + 2*(1-t)*t*P1[0] + t**2*P2[0]
-    by = (1-t)**2*P0[1] + 2*(1-t)*t*P1[1] + t**2*P2[1]
-    dx = 2*(1-t)*(P1[0]-P0[0]) + 2*t*(P2[0]-P1[0])
-    dy = 2*(1-t)*(P1[1]-P0[1]) + 2*t*(P2[1]-P1[1])
-    ang = _m.atan2(dy, dx)
-    box(f'lanyard_strap_{i}', seg_len, 0.020, 0.001, loc=(bx, by, 0.0005), rot=(0,0,ang), mat=dark_steel, bevel=0.0)
-# bulldog clip at strap end near badge
+# lanyard: single continuous ribbon (Bezier curve swept with 20x1mm rect profile)
+# bevel object: 20mm x 1mm rectangle cross-section
+bevel_data = bpy.data.curves.new('bevel_rect', type='CURVE')
+bevel_data.dimensions = '2D'
+bs = bevel_data.splines.new('POLY')
+rect_pts = [(-0.010, -0.0005), (0.010, -0.0005), (0.010, 0.0005), (-0.010, 0.0005)]
+for i, (rx, ry) in enumerate(rect_pts):
+    if i > 0:
+        bs.points.add(1)
+    bs.points[i].co = (rx, ry, 0, 1)
+bs.use_cyclic_u = True
+bevel_obj = bpy.data.objects.new('bevel_rect', bevel_data)
+bpy.context.scene.collection.objects.link(bevel_obj)
+
+# path: gentle S curve on desk, clear of board and pen, from badge clip up and over
+path_pts = [(0.22, -0.09), (0.28, 0.00), (0.20, 0.10), (0.28, 0.20)]
+path_data = bpy.data.curves.new('lanyard_path', type='CURVE')
+path_data.dimensions = '3D'
+path_data.bevel_mode = 'OBJECT'
+sp = path_data.splines.new('BEZIER')
+sp.bezier_points.add(len(path_pts) - 1)
+for i, (px, py) in enumerate(path_pts):
+    bp = sp.bezier_points[i]
+    bp.co = (px, py, 0.0005)
+    bp.handle_left_type = 'AUTO'
+    bp.handle_right_type = 'AUTO'
+path_obj = bpy.data.objects.new('lanyard_strap', path_data)
+bpy.context.scene.collection.objects.link(path_obj)
+path_obj.data.bevel_object = bevel_obj
+path_obj.data.use_fill_caps = True
+# convert to mesh
+bpy.context.view_layer.objects.active = path_obj
+path_obj.select_set(True)
+bpy.ops.object.convert(target='MESH')
+path_obj.name = 'lanyard_strap'
+path_obj.data.materials.append(dark_steel)
+# remove bevel helper (not a mesh)
+bpy.data.objects.remove(bevel_obj, do_unlink=True)
+try:
+    bpy.data.curves.remove(bevel_data)
+except Exception:
+    pass
+
+# bulldog clip at badge
 bulldog = box('bulldog_clip', 0.012, 0.006, 0.004, loc=(0.22, -0.09, 0.002), mat=steel, bevel=0.001)
-# badge card flat at end of strap
+# badge card flat
 badge = box('badge_card', 0.086, 0.054, 0.001, loc=(0.24, -0.13, 0.0005), mat=paper, bevel=0.001)
-header_band = box('badge_header', 0.086, 0.010, 0.0002, loc=(0.24, -0.102, 0.0007), mat=matte_black, bevel=0.0)
+# header band: 10mm strip along top edge, inset 3mm from each side edge
+header_band = box('badge_header', 0.080, 0.010, 0.0002, loc=(0.24, -0.108, 0.0007), mat=matte_black, bevel=0.0)
 
 # ---------------------------------------------------------------- tie clip + cufflinks
 tieclip = box('tie_clip', 0.055, 0.006, 0.002, loc=(0.10, -0.15, 0.001), mat=steel, bevel=0.001)
-cuff1 = cyl('cufflink_flat', 0.0075, 0.004, loc=(0.27, 0.06, 0.002), rot=(0,0,0), mat=steel, seg=32, bevel=0.0)
-cuff2 = cyl('cufflink_side', 0.0075, 0.004, loc=(0.25, 0.12, 0.0075), rot=(math.pi/2,0,0), mat=steel, seg=32, bevel=0.0)
+cuff1 = cyl('cufflink_flat', 0.0075, 0.004, loc=(0.10, -0.22, 0.002), rot=(0,0,0), mat=steel, seg=32, bevel=0.0)
+cuff2 = cyl('cufflink_side', 0.0075, 0.004, loc=(0.14, -0.20, 0.0075), rot=(math.pi/2,0,0), mat=steel, seg=32, bevel=0.0)
 
 # ---------------------------------------------------------------- camera helper
 def render_image(v, cam_loc, target):
@@ -385,10 +416,15 @@ for o in sorted(bpy.context.scene.objects, key=lambda x: x.name):
     print(f'  {o.name}: {min(zs)*1000:.1f} mm')
 
 # ---------------------------------------------------------------- overlap test
-main_parts = ['clipboard_board','paper_sheet','clip','pen_body','folder','badge_card','tie_clip','cufflink_flat','cufflink_side','lanyard_strap_0','header_line_0','header_line_1','header_line_2','signature_rule']
-# include all strap segments
-for i in range(1,10):
-    main_parts.append(f'lanyard_strap_{i}')
+main_parts = ['clipboard_board','paper_sheet','clip','pen_body','folder','badge_card','tie_clip','cufflink_flat','cufflink_side','lanyard_strap','header_line_0','header_line_1','header_line_2','signature_rule']
+# lanyard mesh count must be 1
+lanyard_objs = [o for o in bpy.context.scene.objects if o.name == 'lanyard_strap' and o.type == 'MESH']
+print('LANYARD_MESH_COUNT:', len(lanyard_objs))
+print('LANYARD_BBOX vs BADGE/BOARD:')
+for nm in ['lanyard_strap','badge_card','clipboard_board']:
+    b = bb(nm)
+    if b:
+        print(f'  {nm}: x={b[0]:.4f}..{b[1]:.4f} y={b[2]:.4f}..{b[3]:.4f} z={b[4]:.4f}..{b[5]:.4f}')
 def get_bb(name):
     o = bpy.data.objects.get(name)
     if not o: return None
