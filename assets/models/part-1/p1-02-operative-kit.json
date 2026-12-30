@@ -1,0 +1,25 @@
+{
+  "id": "P1-02",
+  "name": "Agency operative clipboard and gear",
+  "part": "Part I",
+  "priority": "Hero",
+  "units": "meters",
+  "origin": "center bottom",
+  "up_axis": "Z",
+  "size_m": [
+    0.36,
+    0.34,
+    0.34
+  ],
+  "triangles": 1671,
+  "meshes": 36,
+  "materials": [
+    "matte_black",
+    "dark_steel",
+    "steel",
+    "paper",
+    "manila"
+  ],
+  "file": "assets/models/part-1/p1-02-operative-kit.glb",
+  "version": "v1"
+}
