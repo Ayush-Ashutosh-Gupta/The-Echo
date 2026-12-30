@@ -1,0 +1,24 @@
+{
+  "id": "P1-03",
+  "name": "Site-00 birth rift floor scar",
+  "part": "Part I",
+  "priority": "Hero",
+  "units": "meters",
+  "origin": "center bottom",
+  "up_axis": "Z",
+  "size_m": [
+    2.4,
+    2.4,
+    0.2
+  ],
+  "triangles": 35996,
+  "meshes": 59,
+  "materials": [
+    "concrete",
+    "fresh_concrete",
+    "rusted_rebar",
+    "rift_glow"
+  ],
+  "file": "assets/models/part-1/p1-03-birth-rift.glb",
+  "version": "v1"
+}
