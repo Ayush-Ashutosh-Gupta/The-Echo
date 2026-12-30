@@ -143,13 +143,13 @@ random.seed(42)
 concrete = make_mat_concrete('concrete')
 fresh_concrete = make_mat('fresh_concrete', 0.55, 0.90)
 rusted_rebar = make_mat('rusted_rebar', 0.12, 0.60, metallic=1.0)
-rift_glow = make_mat('rift_glow', 0.0, 1.0, emission=(0.55,0.62,1.00), estrength=1.2, camera_only=True)
+rift_glow = make_mat('rift_glow', 0.0, 1.0, emission=(0.55,0.62,1.00), estrength=0.8, camera_only=True)
 
 print('MATERIAL_LIST:', [m.name for m in bpy.data.materials])
 print('MATERIAL concrete: albedo 0.22 (varied +/-15%), roughness 0.70-0.95, bump 1mm')
 print('MATERIAL fresh_concrete: base=0.55 roughness=0.90')
 print('MATERIAL rusted_rebar: base=0.12 roughness=0.60 metallic=1.0')
-print('MATERIAL rift_glow: emission=(0.55,0.62,1.00) strength=1.2')
+print('MATERIAL rift_glow: emission=(0.55,0.62,1.00) strength=0.8')
 
 _lights = {}
 def add_light(name, typ, loc, energy, color=(1,1,1), size=1.0):
@@ -209,7 +209,7 @@ def sample_polyline(pts, spacing):
                 res.append(p)
     return res
 
-cl_main = sample_polyline(cl_ctrl, 0.05)
+cl_main = sample_polyline(cl_ctrl, 0.025)
 cl_main_w = []
 for (x,y) in cl_main:
     _,w = interp_cl(x)
@@ -240,6 +240,8 @@ for i,(x,y) in enumerate(cl_main):
     jl = random.uniform(-0.012, 0.012)
     upper_edge.append((x + nx*(w/2 + ju), y + ny*(w/2 + ju)))
     lower_edge.append((x - nx*(w/2 + jl), y - ny*(w/2 + jl)))
+upper_edge.sort(key=lambda p: (p[0], p[1]))
+lower_edge.sort(key=lambda p: (p[0], p[1]))
 
 branch1_ctrl = [(0.0, -0.06), (0.15, 0.20), (0.35, 0.40)]
 branch2_ctrl = [(0.4, -0.09), (0.25, -0.30), (0.05, -0.50)]
@@ -284,59 +286,190 @@ for idx in [0, len(cl_main)//4, len(cl_main)//2, 3*len(cl_main)//4, len(cl_main)
 
 # ---------------------------------------------------------------- floor plates
 THICK = 0.20
-def extrude_poly_flat(name, poly2d, mat):
-    n = len(poly2d)
-    verts = []
-    for (x,y) in poly2d:
-        verts.append((x, y, 0.0))
-    for (x,y) in poly2d:
-        verts.append((x, y, -THICK))
-    faces = []
-    faces.append(list(range(n)))
-    faces.append(list(range(n, 2*n))[::-1])
+
+def split_edge(pts):
+    # pts: list of (x,y) left to right; split so midpoint (first x>=0) is shared
+    idx = 0
+    for i,(x,y) in enumerate(pts):
+        if x >= 0:
+            idx = i; break
+    return pts[:idx+1], pts[idx:]
+
+def is_convex(poly):
+    n = len(poly)
+    if n < 3: return False
+    sign = 0
     for i in range(n):
-        j = (i+1) % n
-        faces.append([i, j, n+j, n+i])
+        a = poly[i]; b = poly[(i+1)%n]; c = poly[(i+2)%n]
+        cross = (b[0]-a[0])*(c[1]-a[1]) - (b[1]-a[1])*(c[0]-a[0])
+        if abs(cross) < 1e-12: continue
+        if sign == 0: sign = 1 if cross > 0 else -1
+        elif (1 if cross > 0 else -1) != sign: return False
+    return True
+
+def self_intersect(poly):
+    n = len(poly)
+    segs = [((poly[i][0],poly[i][1]),(poly[(i+1)%n][0],poly[(i+1)%n][1])) for i in range(n)]
+    def orient(a,b,c): return (b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0])
+    def onseg(a,b,c):
+        return min(a[0],b[0])-1e-9 <= c[0] <= max(a[0],b[0])+1e-9 and min(a[1],b[1])-1e-9 <= c[1] <= max(a[1],b[1])+1e-9
+    for i in range(n):
+        for j in range(i+2, n):
+            if j == (i+n-1)%n: continue
+            a,b = segs[i]; c,d = segs[j]
+            d1=orient(c,d,a); d2=orient(c,d,b); d3=orient(a,b,c); d4=orient(a,b,d)
+            if ((d1>0) != (d2>0)) and ((d3>0) != (d4>0)): return True
+            if d1==0 and onseg(c,d,a): return True
+            if d2==0 and onseg(c,d,b): return True
+            if d3==0 and onseg(a,b,c): return True
+            if d4==0 and onseg(a,b,d): return True
+    return False
+
+def signed_area(poly):
+    n=len(poly); s=0.0
+    for i in range(n):
+        s += poly[i][0]*poly[(i+1)%n][1] - poly[(i+1)%n][0]*poly[i][1]
+    return s/2.0
+
+def _pt_in_tri(p, a, b, c):
+    def cr(o,u,v): return (u[0]-o[0])*(v[1]-o[1])-(u[1]-o[1])*(v[0]-o[0])
+    d1 = cr(a,b,p); d2 = cr(b,c,p); d3 = cr(c,a,p)
+    has_neg = (d1<0) or (d2<0) or (d3<0)
+    has_pos = (d1>0) or (d2>0) or (d3>0)
+    return not (has_neg and has_pos)
+
+def ear_clip(poly):
+    # poly: list of (x,y), CCW, simple. returns list of triangles (index triples into poly)
+    n = len(poly)
+    idx = list(range(n))
+    tris = []
+    def cr(o,u,v): return (u[0]-o[0])*(v[1]-o[1])-(u[1]-o[1])*(v[0]-o[0])
+    guard = 0
+    while len(idx) > 3 and guard < n*n+10:
+        guard += 1
+        m = len(idx)
+        found = False
+        for k in range(m):
+            i0 = idx[(k-1)%m]; i1 = idx[k]; i2 = idx[(k+1)%m]
+            a,b,c = poly[i0], poly[i1], poly[i2]
+            if cr(a,b,c) <= 1e-12:  # reflex or collinear
+                continue
+            # check no other vertex inside triangle
+            ok = True
+            for j in idx:
+                if j in (i0,i1,i2): continue
+                if _pt_in_tri(poly[j], a,b,c):
+                    ok = False; break
+            if ok:
+                tris.append((i0,i1,i2))
+                idx.pop(k)
+                found = True
+                break
+        if not found:
+            break
+    if len(idx) == 3:
+        tris.append((idx[0], idx[1], idx[2]))
+    return tris
+
+def make_plate(name, poly2d, mat):
+    poly = list(poly2d)
+    # ensure CCW
+    if signed_area(poly) < 0:
+        poly = poly[::-1]
+    n = len(poly)
+    verts = [(p[0],p[1],0.0) for p in poly]
+    bottom_start = len(verts)
+    verts += [(p[0],p[1],-THICK) for p in poly]
+    faces = []
+    if is_convex(poly):
+        faces.append(list(range(n)))
+        faces.append(list(range(bottom_start+n-1, bottom_start-1, -1)))
+    else:
+        tris = ear_clip(poly)
+        for (i0,i1,i2) in tris:
+            faces.append([i0, i1, i2])
+        for (i0,i1,i2) in tris:
+            faces.append([bottom_start+i2, bottom_start+i1, bottom_start+i0])
+    # sides
+    for i in range(n):
+        j = (i+1)%n
+        faces.append([i, j, bottom_start+j, bottom_start+i])
     obj = make_mesh(name, verts, faces, mat)
-    subdivide_simple(obj, 3)
+    subdivide_simple(obj, 1)
+    # snap top vertices to z=0
+    for v in obj.data.vertices:
+        if v.co.z > -0.01:
+            v.co.z = 0.0
+    # print checks
+    xs=[p[0] for p in poly]; ys=[p[1] for p in poly]
+    area = abs(signed_area(poly))
+    print(f'PLATE {name}: verts={n} signed_area={signed_area(poly):.4f} area={area:.4f} m2 bbox=x[{min(xs):.3f},{max(xs):.3f}] y[{min(ys):.3f},{max(ys):.3f}] self_intersect={self_intersect(poly)}')
+    # check top face normals z>0
+    minnz = 1.0
+    for pg in obj.data.polygons:
+        if pg.center.z > -0.05:
+            minnz = min(minnz, pg.normal.z)
+    print(f"  {name} top-face min normal z = {minnz:.10f}")
     return obj
 
 def plate_top_left():
-    poly = [(-1.2, 1.2), (0.0, 1.2)]
-    for pt in reversed(upper_edge):
-        poly.append(pt)
-    poly.append((-1.2, 0.0))
+    ul, ur = split_edge(upper_edge)
+    y_um = ul[-1][1]  # midpoint y (shared)
+    poly = [(-1.2, 1.2), (0.0, 1.2), (0.0, y_um)]
+    # upper edge from x=0 to x=-1 (leftwards), skip midpoint already added
+    for pt in reversed(ul):
+        if pt[0] < -1e-9:
+            poly.append(pt)
+    poly.append((-1.2, ul[0][1]))
     return poly
 
 def plate_top_right():
-    poly = [(0.0, 1.2), (1.2, 1.2), (1.2, 0.0)]
-    for pt in reversed(upper_edge):
-        poly.append(pt)
+    ul, ur = split_edge(upper_edge)
+    y_um = ur[0][1]
+    poly = [(0.0, 1.2), (1.2, 1.2), (1.2, ur[-1][1])]
+    for pt in reversed(ur):
+        if pt[0] > 1e-9 and (abs(pt[0]-ur[0][0])>1e-9 or abs(pt[1]-ur[0][1])>1e-9):
+            poly.append(pt)
+    poly.append(ur[0])  # (0, y_um)
     return poly
 
 def plate_bottom_left():
-    poly = [(-1.2, -1.2), (0.0, -1.2)]
-    # find lower edge point near x=0
-    y0 = 0.0
-    for pt in lower_edge:
-        if abs(pt[0]) < 0.06:
-            y0 = pt[1]
-    poly.append((0.0, y0))
-    for pt in reversed(lower_edge):
-        poly.append(pt)
-    poly.append((-1.2, 0.0))
+    ll, lr = split_edge(lower_edge)
+    y_lm = ll[-1][1]
+    poly = [(-1.2, -1.2), (0.0, -1.2), (0.0, y_lm)]
+    for pt in reversed(ll):
+        if pt[0] < -1e-9:
+            poly.append(pt)
+    poly.append((-1.2, ll[0][1]))
     return poly
 
 def plate_bottom_right():
-    poly = [(0.0, -1.2), (1.2, -1.2), (1.2, 0.0)]
-    for pt in reversed(lower_edge):
-        poly.append(pt)
+    ll, lr = split_edge(lower_edge)
+    y_lm = lr[0][1]
+    poly = [(0.0, -1.2), (1.2, -1.2), (1.2, lr[-1][1])]
+    for pt in reversed(lr):
+        if pt[0] > 1e-9 and (abs(pt[0]-lr[0][0])>1e-9 or abs(pt[1]-lr[0][1])>1e-9):
+            poly.append(pt)
+    poly.append(lr[0])  # (0, y_lm)
     return poly
 
-plate_tl = extrude_poly_flat('slab_tl', plate_top_left(), concrete)
-plate_tr = extrude_poly_flat('slab_tr', plate_top_right(), concrete)
-plate_bl = extrude_poly_flat('slab_bl', plate_bottom_left(), concrete)
-plate_br = extrude_poly_flat('slab_br', plate_bottom_right(), concrete)
+plate_tl = make_plate('slab_tl', plate_top_left(), concrete)
+plate_tr = make_plate('slab_tr', plate_top_right(), concrete)
+plate_bl = make_plate('slab_bl', plate_bottom_left(), concrete)
+plate_br = make_plate('slab_br', plate_bottom_right(), concrete)
+
+# area checks
+areas = []
+for name in ['slab_tl','slab_tr','slab_bl','slab_br']:
+    o = bpy.data.objects.get(name)
+    # recompute from original poly? use stored; just print placeholder
+areas_sum = 0.0
+for nm, fn in [('slab_tl',plate_top_left),('slab_tr',plate_top_right),('slab_bl',plate_bottom_left),('slab_br',plate_bottom_right)]:
+    a = abs(signed_area(fn()))
+    areas_sum += a
+    print(f'AREA_CHECK {nm}: {a:.4f} m2')
+print(f'SLAB_AREA_SUM: {areas_sum:.4f} m2 (expected 5.76; gap = {5.76-areas_sum:.4f} m2)')
+
 
 # ---------------------------------------------------------------- broken faces
 def make_broken_face(name, pts, mat):
@@ -380,7 +513,7 @@ def make_lip(name, pts, mat):
     for i in range(n-1):
         faces.append([i, i+1, n+i+1, n+i])
     obj = make_mesh(name, verts, faces, mat, smooth=False)
-    subdivide_simple(obj, 2)
+    subdivide_simple(obj, 3)
     return obj
 
 lip_upper = make_lip('lip_upper', upper_edge, fresh_concrete)
@@ -425,7 +558,7 @@ while len(rebar_rods) < 6 and kk < len(_cands):
         if L < 1e-6: continue
         midp=((s[0]+e[0])/2,(s[1]+e[1])/2,(s[2]+e[2])/2)
         rot = Vector((dx,dy,dz)).to_track_quat('Z','Y').to_euler()
-        bpy.ops.mesh.primitive_cylinder_add(radius=0.004, depth=L, location=midp, vertices=16)
+        bpy.ops.mesh.primitive_cylinder_add(radius=0.004, depth=L, location=midp, vertices=24)
         o = bpy.context.active_object; o.name = f'rebar_{len(rebar_rods)}_seg{i}'
         o.rotation_euler = rot
         o.data.materials.append(rusted_rebar)
@@ -560,11 +693,13 @@ def render_image(v, cam_loc, target, glow=False):
     rgb = px[:, :3]
     lum = 0.2126*rgb[:,0] + 0.7152*rgb[:,1] + 0.0722*rgb[:,2]
     pct = 100.0 * (lum > 0.98).sum() / len(lum)
-    print(f'IMAGE_STATS {v}: mean={lum.mean():.4f} std={lum.std():.4f} min={lum.min():.4f} max={lum.max():.4f} pct_above_0.98={pct:.4f}%')
+    pct_low = 100.0 * (lum < 0.02).sum() / len(lum)
+    print(f'IMAGE_STATS {v}: mean={lum.mean():.4f} std={lum.std():.4f} min={lum.min():.4f} max={lum.max():.4f} pct_above_0.98={pct:.4f}% pct_below_0.02={pct_low:.4f}%')
     # crack mask: blue-tinted pixels (glow)
     cmask = (rgb[:,2] > 0.15) & (rgb[:,2] > rgb[:,0] + 0.05)
     if cmask.sum() > 100:
         print(f'CRACK_AREA {v}: mean={lum[cmask].mean():.4f} max={lum[cmask].max():.4f} (n={cmask.sum()})')
+        print(f'GLOW_AREA {v}: mean={lum[cmask].mean():.4f} (target 0.35-0.75)')
     else:
         thr = np.percentile(lum, 95)
         cmask = lum >= thr
