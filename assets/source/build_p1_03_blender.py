@@ -495,9 +495,12 @@ while len(chunks) < 18 and attempts < 5000:
     mxs = max(sx,sy,sz)
     sc = longest / mxs if mxs>0 else 1.0
     obj.scale = (sc*random.uniform(0.8,1.2), sc*random.uniform(0.8,1.2), sc*random.uniform(0.4,0.9))
+    bpy.context.view_layer.objects.active = obj
+    obj.select_set(True)
     bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
     obj.rotation_euler = (random.uniform(0,2*math.pi), random.uniform(0,2*math.pi), random.uniform(0,2*math.pi))
     bpy.ops.object.transform_apply(location=False, rotation=True, scale=False)
+    obj.select_set(False)
     minz = min(v.co.z for v in obj.data.vertices)
     obj.location = (cx, cy, -minz)
     obj.data.materials.append(concrete)
