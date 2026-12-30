@@ -327,6 +327,19 @@ def make_dial_paper(name):
     return mat
 
 matte_black = make_matte_black('matte_black')
+# Tyre variant for castor views: mid dark grey (value 0.12, roughness 0.85)
+tyre_grey = bpy.data.materials.new('tyre_grey'); tyre_grey.use_nodes = True
+_tnt = tyre_grey.node_tree
+for _n in list(_tnt.nodes): _tnt.nodes.remove(_n)
+_bsdf = node(_tnt, 'ShaderNodeBsdfPrincipled', (300,0))
+_out = node(_tnt, 'ShaderNodeOutputMaterial', (600,0))
+link(_tnt, _bsdf.outputs['BSDF'], _out.inputs['Surface'])
+_bsdf.inputs['Base Color'].default_value = (0.14, 0.14, 0.14, 1)
+_bsdf.inputs['Metallic'].default_value = 0.0
+_bsdf.inputs['Roughness'].default_value = 0.85
+try:
+    _bsdf.inputs['Specular IOR Level'].default_value = 0.0
+except: pass
 rubber = make_rubber('rubber')
 dark_steel = make_dark_steel('dark_steel')
 steel = make_steel('steel')
@@ -564,9 +577,11 @@ def add_light(name, typ, loc, energy, color=(1,1,1), size=1.0):
     return l
 
 # Key light: large area 120W at 1.5m
-key = add_light('key', 'AREA', (0, 0, 1.5), 120, (1,1,1), size=1.5)
-# Fill light: 30W
-fill = add_light('fill', 'AREA', (-1.0, 1.0, 1.0), 30, (1,1,1), size=1.0)
+key = add_light('key', 'AREA', (-0.9, -0.9, 1.6), 1400, (1,1,1), size=1.5)
+# Fill light: 150W from front right
+fill = add_light('fill', 'AREA', (1.0, 1.0, 1.0), 750, (1,1,1), size=1.0)
+# Rim light: 250W from behind
+rim = add_light('rim', 'AREA', (0.0, 1.6, 1.0), 1000, (1,1,1), size=1.0)
 
 world = bpy.context.scene.world; world.use_nodes = True
 wn = world.node_tree
@@ -579,9 +594,9 @@ bg = wn.nodes.new('ShaderNodeBackground')
 outw = wn.nodes.new('ShaderNodeOutputWorld')
 grad.gradient_type = 'LINEAR'
 ramp.color_ramp.elements[0].position = 0.0
-ramp.color_ramp.elements[0].color = (0.10, 0.10, 0.10, 1)
+ramp.color_ramp.elements[0].color = (0.38, 0.38, 0.38, 1)
 ramp.color_ramp.elements[1].position = 1.0
-ramp.color_ramp.elements[1].color = (0.20, 0.20, 0.20, 1)
+ramp.color_ramp.elements[1].color = (0.38, 0.38, 0.38, 1)
 wn.links.new(texc.outputs['Generated'], grad.inputs['Vector'])
 wn.links.new(grad.outputs['Fac'], ramp.inputs['Fac'])
 wn.links.new(ramp.outputs['Color'], bg.inputs['Color'])
@@ -616,11 +631,9 @@ for i in range(NLEGS):
     bpy.context.view_layer.objects.active = _tyre
     bpy.ops.object.modifier_apply(modifier=_mod.name)
     bpy.data.objects.remove(_inner)
-    # 3mm rounded shoulder bevel
-    _bm = _tyre.modifiers.new('bevel','BEVEL'); _bm.width=0.003; _bm.segments=3; _bm.limit_method='ANGLE'
-    bpy.ops.object.modifier_apply(modifier=_bm.name)
+    # No bevel on tyre: flat annulus, flat vertical sidewall (no concave dish)
     if _tyre.data.materials: _tyre.data.materials.clear()
-    _tyre.data.materials.append(matte_black)
+    _tyre.data.materials.append(tyre_grey)
     # Centreline groove: 3mm wide, 1.5mm deep (box embedded)
     bpy.ops.mesh.primitive_cube_add(size=1, location=(x, y, 0.0375))
     _groove = bpy.context.active_object; _groove.name = f'castor_{i}_groove'
@@ -651,7 +664,7 @@ for i in range(NLEGS):
         _txs.append(_wv.x);_tys.append(_wv.y);_tzs.append(_wv.z)
     print(f'TYRE_{i}_BBOX: size=({max(_txs)-min(_txs):.4f}, {max(_tys)-min(_tys):.4f}, {max(_tzs)-min(_tzs):.4f}) tread_band_width=0.0140 m', flush=True)
     # Hub: flat disc r20 x 12mm, matte_black, proud 3mm along hub axis
-    _hub_loc = (x + 0.003*math.cos(ang), y + 0.003*math.sin(ang), 0.0375)
+    _hub_loc = (x + 0.004*math.cos(ang), y + 0.004*math.sin(ang), 0.0375)
     bpy.ops.mesh.primitive_cylinder_add(radius=0.020, depth=0.012, location=_hub_loc, rotation=(math.pi/2,0,ang+math.pi/2), vertices=96)
     _hub = bpy.context.active_object; _hub.name=f'castor_{i}_hub'
     print(f'HUB_SEG_{i}: 96', flush=True)
@@ -662,8 +675,8 @@ for i in range(NLEGS):
     for h in range(5):
         ha = h * (2*math.pi/5)
         hr = 0.013
-        hx = x + 0.003*math.cos(ang) + hr * math.cos(ha + ang+math.pi/2)
-        hy = y + 0.003*math.sin(ang) + hr * math.sin(ha + ang+math.pi/2)
+        hx = x + 0.004*math.cos(ang) + hr * math.cos(ha + ang+math.pi/2)
+        hy = y + 0.004*math.sin(ang) + hr * math.sin(ha + ang+math.pi/2)
         bpy.ops.mesh.primitive_cylinder_add(radius=0.002, depth=0.020, location=(hx, hy, 0.0375), rotation=(math.pi/2, 0, ang+math.pi/2))
         _hole = bpy.context.active_object; _hole.name = f'castor_{i}_hole_{h}'
         _hole_objs.append(_hole)
@@ -675,18 +688,28 @@ for i in range(NLEGS):
         bpy.data.objects.remove(_hole)
     if _hub.data.materials: _hub.data.materials.clear()
     _hub.data.materials.append(matte_black)
+    # centre boss: r7 x 3mm proud, dark_steel, axle tip shows
+    _boss_loc = (x + 0.004*math.cos(ang), y + 0.004*math.sin(ang), 0.0375)
+    bpy.ops.mesh.primitive_cylinder_add(radius=0.007, depth=0.003, location=_boss_loc, rotation=(math.pi/2,0,ang+math.pi/2), vertices=48)
+    _boss = bpy.context.active_object; _boss.name = f'castor_{i}_hub_boss'
+    _boss.location = (x + 0.004*math.cos(ang) + 0.0045*math.cos(ang), y + 0.004*math.sin(ang) + 0.0045*math.sin(ang), 0.0375)
+    # move boss 3mm proud along hub axis beyond hub face
+    _boss.location = (x + (0.004+0.006+0.0015)*math.cos(ang), y + (0.004+0.006+0.0015)*math.sin(ang), 0.0375)
+    if _boss.data.materials: _boss.data.materials.clear()
+    _boss.data.materials.append(dark_steel)
+    print(f'HUB_BOSS_{i}: radius=0.0070 m thickness=0.0030 m material=dark_steel', flush=True)
     # ray_cast proof per hole: open through hub
     _hub_axis = (math.cos(ang), math.sin(ang), 0)
     for h in range(5):
         ha = h * (2*math.pi/5)
         hr = 0.013
-        hx = x + 0.003*math.cos(ang) + hr * math.cos(ha + ang+math.pi/2)
-        hy = y + 0.003*math.sin(ang) + hr * math.sin(ha + ang+math.pi/2)
+        hx = x + 0.004*math.cos(ang) + hr * math.cos(ha + ang+math.pi/2)
+        hy = y + 0.004*math.sin(ang) + hr * math.sin(ha + ang+math.pi/2)
         _ray_origin = (hx + _hub_axis[0]*0.05, hy + _hub_axis[1]*0.05, 0.0375)
         _ray_dir = (-_hub_axis[0], -_hub_axis[1], 0)
         _hit, _loc, _norm, _idx, _obj, _mat = bpy.context.scene.ray_cast(bpy.context.view_layer.depsgraph, Vector(_ray_origin), Vector(_ray_dir))
         print(f'HUB_{i}_HOLE_{h}: hole_diameter=0.0040 m ray_hit={_hit} hole_open={not _hit}', flush=True)
-    print(f'TYRE_HUB_{i}: hole_count=5 hole_diameter=0.0040 m hole_circle_radius=0.0130 m hub_material=matte_black hub_proud=0.0030 m', flush=True)
+    print(f'TYRE_HUB_{i}: hole_count=5 hole_diameter=0.0040 m hole_circle_radius=0.0130 m hub_material=matte_black hub_proud=0.0040 m', flush=True)
 
     # Axle: r3mm, through both fork arms, caps dark_steel 7mm x 3mm on outside of each arm
     _ax_half = 0.0335
@@ -749,9 +772,17 @@ for i in range(NLEGS):
         bpy.context.view_layer.objects.active = _joined
         bpy.ops.object.modifier_apply(modifier=_mod.name)
         bpy.data.objects.remove(_hole)
-        # rounded ends + smooth bend: 3mm bevel
-        _bev = _joined.modifiers.new('bevel','BEVEL'); _bev.width=0.003; _bev.segments=4; _bev.limit_method='ANGLE'
-        bpy.ops.object.modifier_apply(modifier=_bev.name)
+        # rounded ends: 3mm bevel all edges
+        _bev1 = _joined.modifiers.new('bevel','BEVEL'); _bev1.width=0.003; _bev1.segments=4; _bev1.limit_method='ANGLE'
+        bpy.ops.object.modifier_apply(modifier=_bev1.name)
+        # smooth bend: 12mm radius fillet on bend edge only
+        _bvg = _joined.vertex_groups.new(name='bend')
+        for v in _joined.data.vertices:
+            wv = _joined.matrix_world @ v.co
+            if (Vector(wv) - Vector(p_bend)).length < 0.006:
+                _bvg.add([v.index], 1.0, 'ADD')
+        _bev2 = _joined.modifiers.new('bevel','BEVEL'); _bev2.width=0.012; _bev2.segments=4; _bev2.limit_method='NONE'; _bev2.vertex_group='bend'
+        bpy.ops.object.modifier_apply(modifier=_bev2.name)
         _v = Vector(p_end) - Vector((x, y, 0.0375))
         _dist = _v.length
         print(f'FORK_ARM_{i}_{sgn}: start=({p0[0]:.4f},{p0[1]:.4f},{p0[2]:.4f}) bend=({p_bend[0]:.4f},{p_bend[1]:.4f},{p_bend[2]:.4f}) end=({p_end[0]:.4f},{p_end[1]:.4f},{p_end[2]:.4f}) dist_to_axle_centre={_dist*1000:.1f}mm hole_to_axle={_dist*1000:.1f}mm', flush=True)
@@ -1423,6 +1454,7 @@ def render_view(v):
         # Projected pixel distance for castor_close
         if v == 'castor_close':
             from bpy_extras.object_utils import world_to_camera_view as _w2cv4
+            cam = bpy.context.scene.camera
             for _ci in range(5):
                 _axle_center = None
                 _castor = bpy.data.objects.get(f'castor_{_ci}_tyre')
@@ -1440,6 +1472,50 @@ def render_view(v):
                         _px_dist = ((_ndc_end.x - _ndc_axle.x)*_w)**2 + ((_ndc_end.y - _ndc_axle.y)*_h)**2
                         _px_dist = _px_dist**0.5
                         print(f"CASTOR_ARM_PX_{_ci}_{_sgn}: {_px_dist:.1f} px", flush=True)
+        if v.startswith('castor'):
+            from bpy_extras.object_utils import world_to_camera_view as _w2cv_castor
+            cam = bpy.context.scene.camera
+            if v == 'castor_close':
+                _ang = 0.0
+                _hub_obj0 = bpy.data.objects.get('castor_0_hub')
+                _hub_center = Vector(_hub_obj0.location) if _hub_obj0 is not None else Vector((0.334,0.0,0.0375))
+                _axis = Vector((math.cos(_ang), math.sin(_ang), 0.0))
+                _up = Vector((0.0,0.0,1.0))
+                _e2 = _axis.cross(_up)
+                if _e2.length < 1e-6:
+                    _e2 = _axis.cross(Vector((0.0,1.0,0.0)))
+                _e2.normalize()
+                _e1 = _e2.cross(_axis).normalized()
+                _hub_obj = bpy.data.objects.get('castor_0_hub')
+                _hub_xs=[]; _hub_ys=[]
+                if _hub_obj is not None:
+                    for _vv in _hub_obj.bound_box:
+                        _wv = _hub_obj.matrix_world @ Vector(_vv)
+                        _ndc = _w2cv_castor(bpy.context.scene, cam, _wv)
+                        _hub_xs.append(_ndc.x); _hub_ys.append(_ndc.y)
+                _hub_x0,_hub_x1 = (min(_hub_xs),max(_hub_xs)) if _hub_xs else (0,1)
+                _hub_y0,_hub_y1 = (min(_hub_ys),max(_hub_ys)) if _hub_ys else (0,1)
+                for _k in range(5):
+                    _phi = 2*math.pi*_k/5.0
+                    _hp = _hub_center + 0.013*(_e1*math.cos(_phi) + _e2*math.sin(_phi))
+                    _ndc = _w2cv_castor(bpy.context.scene, cam, _hp)
+                    _px = _ndc.x*_w; _py = _ndc.y*_h
+                    _in_hub = (_hub_x0 <= _ndc.x <= _hub_x1) and (_hub_y0 <= _ndc.y <= _hub_y1)
+                    print(f'CASTOR_HOLE_{_k}: ndc=({_ndc.x:.4f},{_ndc.y:.4f}) px=({_px:.1f},{_py:.1f}) in_hub_bbox={_in_hub}', flush=True)
+            for _ci in range(1):
+                for _sgn in (-1,1):
+                    _arm = bpy.data.objects.get(f'castor_{_ci}_fork_{_sgn}')
+                    if _arm is None: continue
+                    _axs=[];_ays=[]
+                    for _vv in _arm.bound_box:
+                        _wv = _arm.matrix_world @ Vector(_vv)
+                        _ndc = _w2cv_castor(bpy.context.scene, cam, _wv)
+                        _axs.append(_ndc.x); _ays.append(_ndc.y)
+                    _xs=[(_arm.matrix_world @ v.co).x for v in _arm.data.vertices]
+                    _ys=[(_arm.matrix_world @ v.co).y for v in _arm.data.vertices]
+                    _zs=[(_arm.matrix_world @ v.co).z for v in _arm.data.vertices]
+                    _dimx = max(_xs)-min(_xs); _dimy=max(_ys)-min(_ys); _dimz=max(_zs)-min(_zs)
+                    print(f'CASTOR_ARM_BBOX_{_ci}_{_sgn}: world_dims=({_dimx*1000:.1f},{_dimy*1000:.1f},{_dimz*1000:.1f}) mm screen_x={min(_axs)*_w:.0f}..{max(_axs)*_w:.0f} screen_y={min(_ays)*_h:.0f}..{max(_ays)*_h:.0f}', flush=True)
         if v == 'panel_close':
             # debug: digit projected bboxes
             from bpy_extras.object_utils import world_to_camera_view as _w2cv_dbg
