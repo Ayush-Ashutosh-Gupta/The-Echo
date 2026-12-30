@@ -650,8 +650,9 @@ for i in range(NLEGS):
         _wv = _tyre.matrix_world @ Vector(_vv)
         _txs.append(_wv.x);_tys.append(_wv.y);_tzs.append(_wv.z)
     print(f'TYRE_{i}_BBOX: size=({max(_txs)-min(_txs):.4f}, {max(_tys)-min(_tys):.4f}, {max(_tzs)-min(_tzs):.4f}) tread_band_width=0.0140 m', flush=True)
-    # Hub: flat cylinder r20 x 12mm, flat faces, no dome, bevel 0.5mm
-    bpy.ops.mesh.primitive_cylinder_add(radius=0.020, depth=0.012, location=(x,y,0.0375), rotation=(math.pi/2,0,ang+math.pi/2), vertices=96)
+    # Hub: flat disc r20 x 12mm, matte_black, proud 3mm along hub axis
+    _hub_loc = (x + 0.003*math.cos(ang), y + 0.003*math.sin(ang), 0.0375)
+    bpy.ops.mesh.primitive_cylinder_add(radius=0.020, depth=0.012, location=_hub_loc, rotation=(math.pi/2,0,ang+math.pi/2), vertices=96)
     _hub = bpy.context.active_object; _hub.name=f'castor_{i}_hub'
     print(f'HUB_SEG_{i}: 96', flush=True)
     _hb = _hub.modifiers.new('bevel','BEVEL'); _hb.width=0.0005; _hb.segments=2
@@ -661,10 +662,9 @@ for i in range(NLEGS):
     for h in range(5):
         ha = h * (2*math.pi/5)
         hr = 0.013
-        hx = x + hr * math.cos(ha + ang+math.pi/2)
-        hy = y + hr * math.sin(ha + ang+math.pi/2)
-        # cylinder sticks out 2mm past each face: depth = 0.012 + 0.002 + 0.002 = 0.016
-        bpy.ops.mesh.primitive_cylinder_add(radius=0.002, depth=0.016, location=(hx, hy, 0.0375), rotation=(math.pi/2, 0, ang+math.pi/2))
+        hx = x + 0.003*math.cos(ang) + hr * math.cos(ha + ang+math.pi/2)
+        hy = y + 0.003*math.sin(ang) + hr * math.sin(ha + ang+math.pi/2)
+        bpy.ops.mesh.primitive_cylinder_add(radius=0.002, depth=0.020, location=(hx, hy, 0.0375), rotation=(math.pi/2, 0, ang+math.pi/2))
         _hole = bpy.context.active_object; _hole.name = f'castor_{i}_hole_{h}'
         _hole_objs.append(_hole)
     for _hole in _hole_objs:
@@ -674,33 +674,29 @@ for i in range(NLEGS):
     for _hole in _hole_objs:
         bpy.data.objects.remove(_hole)
     if _hub.data.materials: _hub.data.materials.clear()
-    _hub.data.materials.append(steel)
-    # ray_cast check per hole: ray from outside along hub axis, hit=False inside hole
+    _hub.data.materials.append(matte_black)
+    # ray_cast proof per hole: open through hub
+    _hub_axis = (math.cos(ang), math.sin(ang), 0)
     for h in range(5):
         ha = h * (2*math.pi/5)
         hr = 0.013
-        hx = x + hr * math.cos(ha + ang+math.pi/2)
-        hy = y + hr * math.sin(ha + ang+math.pi/2)
-        # ray origin outside one face, direction along hub axis (axdir? no, hub axis is perpendicular to tyre plane)
-        # hub axis direction = perpendicular to tyre plane = along (0,0,1) in world? tyre at z=0.0375, hub cylinder rotated (pi/2,0,ang+pi/2), axis along... 
-        # The hub cylinder axis is along the tyre axle direction (axdir)?? No. tyre is torus major in XY plane. hub cylinder rotated (pi/2,0,ang+pi/2): its axis = Z rotated by that = points along... rotation (pi/2, 0, ang+pi/2): default cylinder axis Z, after rotation X by pi/2 -> Y, then Z by ang+pi/2 -> rotates Y in XY plane. So axis = ( -sin(ang+pi/2), cos(ang+pi/2), 0 ) = (-cos(ang), -sin(ang), 0)? 
-        # Actually simpler: hub axis is perpendicular to the tyre plane. Tyre plane is vertical (torus in XY). Hub is a disc in the tyre plane. So hub axis = horizontal radial from chair center = (cos ang, sin ang, 0) (pointing outward from chair center to wheel).
-        _hub_axis = (math.cos(ang), math.sin(ang), 0)
-        _ray_origin = (hx + _hub_axis[0]*0.05, hy + _hub_axis[1]*0.05, 0.0375)  # 50mm outside one face, at hole
-        _ray_dir = (-_hub_axis[0], -_hub_axis[1], 0)  # toward and through hub
+        hx = x + 0.003*math.cos(ang) + hr * math.cos(ha + ang+math.pi/2)
+        hy = y + 0.003*math.sin(ang) + hr * math.sin(ha + ang+math.pi/2)
+        _ray_origin = (hx + _hub_axis[0]*0.05, hy + _hub_axis[1]*0.05, 0.0375)
+        _ray_dir = (-_hub_axis[0], -_hub_axis[1], 0)
         _hit, _loc, _norm, _idx, _obj, _mat = bpy.context.scene.ray_cast(bpy.context.view_layer.depsgraph, Vector(_ray_origin), Vector(_ray_dir))
-        print(f'HUB_{i}_HOLE_{h}: tris={len(_hub.data.polygons)} ray_hit={_hit}', flush=True)
-    print(f'TYRE_HUB_{i}: hole_count=5 hole_diameter=0.0040 m hole_circle_radius=0.0130 m', flush=True)
+        print(f'HUB_{i}_HOLE_{h}: hole_diameter=0.0040 m ray_hit={_hit} hole_open={not _hit}', flush=True)
+    print(f'TYRE_HUB_{i}: hole_count=5 hole_diameter=0.0040 m hole_circle_radius=0.0130 m hub_material=matte_black hub_proud=0.0030 m', flush=True)
 
-    # Axle: r3mm, 34mm long, through hub, 5mm proud each side, caps at ends
-    _ax_half = 0.017
+    # Axle: r3mm, through both fork arms, caps dark_steel 7mm x 3mm on outside of each arm
+    _ax_half = 0.0335
     ax0 = (x - _ax_half*axdir[0], y - _ax_half*axdir[1], 0.0375)
     ax1 = (x + _ax_half*axdir[0], y + _ax_half*axdir[1], 0.0375)
     tube(f'castor_{i}_axle', ax0, ax1, r=0.003, mat=steel, seg=16)
-    # caps
-    sph(f'castor_{i}_axle_cap_l', 0.004, loc=ax0, mat=steel, seg=16, subdiv=0)
-    sph(f'castor_{i}_axle_cap_r', 0.004, loc=ax1, mat=steel, seg=16, subdiv=0)
-    print(f'AXLE_{i}: extent=({ax0[0]:.4f},{ax0[1]:.4f},{ax0[2]:.4f}) to ({ax1[0]:.4f},{ax1[1]:.4f},{ax1[2]:.4f})', flush=True)
+    _cap_rot = Vector(axdir).to_track_quat('Z', 'Y').to_euler()
+    cyl(f'castor_{i}_axle_cap_l', 0.007, 0.003, loc=(x - 0.035*axdir[0], y - 0.035*axdir[1], 0.0375), rot=_cap_rot, mat=dark_steel, seg=32, bevel=0.0)
+    cyl(f'castor_{i}_axle_cap_r', 0.007, 0.003, loc=(x + 0.035*axdir[0], y + 0.035*axdir[1], 0.0375), rot=_cap_rot, mat=dark_steel, seg=32, bevel=0.0)
+    print(f'AXLE_{i}: extent=({ax0[0]:.4f},{ax0[1]:.4f},{ax0[2]:.4f}) to ({ax1[0]:.4f},{ax1[1]:.4f},{ax1[2]:.4f}) cap_radius=0.0070 m cap_thickness=0.0030 m', flush=True)
 
     # Fork: flat plate 8mm thick x 22mm wide, beside tyre, 3 segments
     # inner face 18.5mm, outer face 26.5mm from centre line (axdir), so centre at 22.5mm
@@ -753,6 +749,9 @@ for i in range(NLEGS):
         bpy.context.view_layer.objects.active = _joined
         bpy.ops.object.modifier_apply(modifier=_mod.name)
         bpy.data.objects.remove(_hole)
+        # rounded ends + smooth bend: 3mm bevel
+        _bev = _joined.modifiers.new('bevel','BEVEL'); _bev.width=0.003; _bev.segments=4; _bev.limit_method='ANGLE'
+        bpy.ops.object.modifier_apply(modifier=_bev.name)
         _v = Vector(p_end) - Vector((x, y, 0.0375))
         _dist = _v.length
         print(f'FORK_ARM_{i}_{sgn}: start=({p0[0]:.4f},{p0[1]:.4f},{p0[2]:.4f}) bend=({p_bend[0]:.4f},{p_bend[1]:.4f},{p_bend[2]:.4f}) end=({p_end[0]:.4f},{p_end[1]:.4f},{p_end[2]:.4f}) dist_to_axle_centre={_dist*1000:.1f}mm hole_to_axle={_dist*1000:.1f}mm', flush=True)
@@ -1441,42 +1440,6 @@ def render_view(v):
                         _px_dist = ((_ndc_end.x - _ndc_axle.x)*_w)**2 + ((_ndc_end.y - _ndc_axle.y)*_h)**2
                         _px_dist = _px_dist**0.5
                         print(f"CASTOR_ARM_PX_{_ci}_{_sgn}: {_px_dist:.1f} px", flush=True)
-            # Overlap check: arm screen bbox vs tyre screen bbox
-            from bpy_extras.object_utils import world_to_camera_view as _w2cv_ov
-            for _ci in range(5):
-                _tyre = bpy.data.objects.get(f'castor_{_ci}_tyre')
-                if _tyre is None: continue
-                # tyre bbox
-                _txs=[];_tys=[]
-                for _vv in _tyre.bound_box:
-                    _wv = _tyre.matrix_world @ Vector(_vv)
-                    _ndc = _w2cv_ov(bpy.context.scene, cam, _wv)
-                    _txs.append(_ndc.x); _tys.append(_ndc.y)
-                _tx0,_tx1 = min(_txs),max(_txs)
-                _ty0,_ty1 = min(_tys),max(_tys)
-                _tarea = (_tx1-_tx0)*(_ty1-_ty0)*_w*_h
-                for _sgn in (-1, 1):
-                    _arm = bpy.data.objects.get(f'castor_{_ci}_fork_{_sgn}')
-                    if _arm is None: continue
-                    _axs=[];_ays=[]
-                    for _vv in _arm.bound_box:
-                        _wv = _arm.matrix_world @ Vector(_vv)
-                        _ndc = _w2cv_ov(bpy.context.scene, cam, _wv)
-                        _axs.append(_ndc.x); _ays.append(_ndc.y)
-                    _ax0,_ax1 = min(_axs),max(_axs)
-                    _ay0,_ay1 = min(_ays),max(_ays)
-                    # overlap
-                    _ox0 = max(_ax0, _tx0); _ox1 = min(_ax1, _tx1)
-                    _oy0 = max(_ay0, _ty0); _oy1 = min(_ay1, _ty1)
-                    _overlap = 0
-                    if _ox1 > _ox0 and _oy1 > _oy0:
-                        _overlap = (_ox1-_ox0)*(_oy1-_oy0)*_w*_h
-                    _pct = 100.0*_overlap/_tarea if _tarea > 0 else 0
-                    _abx0=int(_ax0*_w); _abx1=int(_ax1*_w)
-                    _aby0=int((1.0-_ay1)*_h); _aby1=int((1.0-_ay0)*_h)
-                    _tbx0=int(_tx0*_w); _tbx1=int(_tx1*_w)
-                    _tby0=int((1.0-_ty1)*_h); _tby1=int((1.0-_ty0)*_h)
-                    print(f'ARM_TYRE_OVERLAP {_ci}_{_sgn}: arm_bbox=({_abx0},{_aby0})-({_abx1},{_aby1}) tyre_bbox=({_tbx0},{_tby0})-({_tbx1},{_tby1}) overlap_pct={_pct:.1f}%', flush=True)
         if v == 'panel_close':
             # debug: digit projected bboxes
             from bpy_extras.object_utils import world_to_camera_view as _w2cv_dbg
