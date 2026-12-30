@@ -118,7 +118,7 @@ def make_paper(name):
     bsdf = node(nt, 'ShaderNodeBsdfPrincipled', (300,0))
     out = node(nt, 'ShaderNodeOutputMaterial', (600,0))
     link(nt, bsdf.outputs['BSDF'], out.inputs['Surface'])
-    bsdf.inputs['Base Color'].default_value = (0.86, 0.86, 0.86, 1)
+    bsdf.inputs['Base Color'].default_value = (0.72, 0.72, 0.72, 1)
     bsdf.inputs['Metallic'].default_value = 0.0
     bsdf.inputs['Roughness'].default_value = 0.80
     try:
@@ -176,9 +176,9 @@ def add_light(name, typ, loc, energy, color=(1,1,1), size=1.0):
     except Exception: pass
     return l
 
-add_light('key', 'AREA', (1.2, -0.3, 1.0), 400, (1,1,1), size=1.5)
-add_light('fill', 'AREA', (-1.0, 1.0, 1.2), 150, (1,1,1), size=1.5)
-add_light('rim', 'AREA', (0.0, 1.5, 1.0), 250, (1,1,1), size=1.5)
+add_light('key', 'AREA', (3.0, -2.0, 3.0), 220, (1,1,1), size=5.0)
+add_light('fill', 'AREA', (0.0, 2.0, 0.0), 90, (1,1,1), size=4.0)
+add_light('rim', 'AREA', (0.0, -2.0, 0.0), 140, (1,1,1), size=4.0)
 
 world = bpy.context.scene.world; world.use_nodes = True
 wn = world.node_tree
@@ -204,7 +204,7 @@ desk = box('desk', 0.6, 0.5, 0.01, loc=(0, 0, -0.005), mat=matte_black, bevel=0.
 
 # ---------------------------------------------------------------- clipboard board
 # corners rounded 8mm, edge bevel 1mm: apply 8mm bevel (segments 4) then 1mm
-bpy.ops.mesh.primitive_cube_add(size=1, location=(0, 0, -0.002))
+bpy.ops.mesh.primitive_cube_add(size=1, location=(0, 0, 0.002))
 board = bpy.context.active_object; board.name = 'clipboard_board'
 board.scale = (0.320, 0.230, 0.004)
 bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
@@ -222,53 +222,42 @@ lever = box('clip_lever', 0.060, 0.008, 0.004, loc=(0, 0.112, 0.008), mat=dark_s
 pin = cyl('clip_pin', 0.002, 0.090, loc=(0, 0.088, 0.010), rot=(0, math.pi/2, 0), mat=dark_steel, seg=24, bevel=0.0)
 
 # ---------------------------------------------------------------- paper sheet (landscape on board)
-paper_obj = box('paper_sheet', 0.297, 0.210, 0.0003, loc=(0, 0.085-0.105, 0.00015), mat=paper, bevel=0.0)
+paper_obj = box('paper_sheet', 0.297, 0.210, 0.0003, loc=(0, 0.085-0.105, 0.00415), mat=paper, bevel=0.0)
 # centre horizontally, top at 0.085
-paper_obj.location = (0, 0.085 - 0.105, 0.00015)
+paper_obj.location = (0, 0.085 - 0.105, 0.00415)
 
-# form header lines
+# form header lines: 120mm long, 2mm thick, 1mm apart, first 25mm below top edge, centred
 for k in range(3):
-    hl = box(f'header_line_{k}', 0.200, 0.002, 0.0005, loc=(0, 0.085 - 0.010 - k*0.006, 0.0004), mat=matte_black, bevel=0.0)
+    hl = box(f'header_line_{k}', 0.120, 0.002, 0.0005, loc=(0, 0.060 - k*0.003, 0.0044), mat=dark_steel, bevel=0.0)
 # signature rule
-sig = box('signature_rule', 0.060, 0.012, 0.0005, loc=(0.06, 0.085 - 0.18, 0.0004), mat=matte_black, bevel=0.0)
+sig = box('signature_rule', 0.060, 0.012, 0.0005, loc=(0.06, 0.085 - 0.18, 0.0044), mat=dark_steel, bevel=0.0)
 
 # ---------------------------------------------------------------- pen
-pen_body = cyl('pen_body', 0.0045, 0.132, loc=(0.13, 0.0, 0.008), rot=(0, math.pi/2, 0), mat=matte_black, seg=32, bevel=0.0)
-pen_tip = bpy.ops.mesh.primitive_cone_add(radius1=0.004, radius2=0.0, depth=0.008, location=(0.13+0.070, 0.0, 0.008))
+pen_body = cyl('pen_body', 0.0045, 0.132, loc=(0.13, 0.0, 0.0085), rot=(0, math.pi/2, 0), mat=matte_black, seg=32, bevel=0.0)
+pen_tip = bpy.ops.mesh.primitive_cone_add(radius1=0.004, radius2=0.0, depth=0.008, location=(0.13+0.070, 0.0, 0.0085))
 pen_tip_obj = bpy.context.active_object; pen_tip_obj.name = 'pen_tip'
 pen_tip_obj.rotation_euler = (0, math.pi/2, 0)
 bpy.ops.object.transform_apply(location=False, rotation=True, scale=False)
 pen_tip_obj.data.materials.append(dark_steel)
-pen_grip = cyl('pen_grip', 0.0045, 0.030, loc=(0.13-0.051, 0.0, 0.008), rot=(0, math.pi/2, 0), mat=matte_black, seg=32, bevel=0.0)
-pen_clip = box('pen_clip', 0.030, 0.004, 0.002, loc=(0.13-0.02, 0.0045, 0.008), mat=steel, bevel=0.0005)
+pen_grip = cyl('pen_grip', 0.0045, 0.030, loc=(0.13-0.051, 0.0, 0.0085), rot=(0, math.pi/2, 0), mat=matte_black, seg=32, bevel=0.0)
+pen_clip = box('pen_clip', 0.030, 0.004, 0.002, loc=(0.13-0.02, 0.0045, 0.0095), mat=steel, bevel=0.0005)
 
 # ---------------------------------------------------------------- folder
-folder = box('folder', 0.240, 0.320, 0.0015, loc=(0.030, 0, -0.007), mat=manila, bevel=0.002)
-tab = box('folder_tab', 0.018, 0.004, 0.0015, loc=(0.030, 0.162, -0.007), mat=manila, bevel=0.001)
+folder = box('folder', 0.240, 0.320, 0.0015, loc=(-0.06, -0.05, 0.00075), mat=manila, bevel=0.002)
+tab = box('folder_tab', 0.018, 0.004, 0.0015, loc=(-0.06, 0.112, 0.00075), mat=manila, bevel=0.001)
 for k in range(4):
-    sh = box(f'folder_sheet_{k}', 0.230, 0.310, 0.0003, loc=(0.030, 0, -0.007 - 0.0004*(k+1)), mat=paper, bevel=0.0)
+    sh = box(f'folder_sheet_{k}', 0.230, 0.310, 0.0003, loc=(-0.06, -0.05, 0.00075 + 0.0004*(k+1)), mat=paper, bevel=0.0)
 
-# ---------------------------------------------------------------- lanyard + badge
-# strap as curved segments from clip area hanging down
-import math as _m
-clip_anchor = Vector((0, 0.100, 0.010))
-for k in range(10):
-    t = k / 9.0
-    # parabola hanging down and slightly sideways
-    sx = 0.01 * _m.sin(t * _m.pi)
-    sy = 0.100 + 0.05 * t
-    sz = 0.010 - 0.38 * t * t
-    seg = box(f'strap_seg_{k}', 0.020, 0.001, 0.040, loc=(sx, sy, sz), mat=dark_steel, bevel=0.0)
-    seg.rotation_euler = (0, 0, _m.radians(10*t))
-    bpy.ops.object.transform_apply(location=False, rotation=True, scale=False)
-bulldog = box('bulldog_clip', 0.012, 0.006, 0.004, loc=(0.01, 0.15, -0.30), mat=steel, bevel=0.001)
-badge = box('badge_card', 0.086, 0.054, 0.001, loc=(0.01, 0.15, -0.33), mat=paper, bevel=0.001)
-header_band = box('badge_header', 0.086, 0.010, 0.0002, loc=(0.01, 0.15, -0.329), mat=matte_black, bevel=0.0)
+# ---------------------------------------------------------------- lanyard + badge (laid flat on desk)
+strap = box('lanyard_strap', 0.380, 0.020, 0.001, loc=(0.18, -0.05, 0.0005), mat=dark_steel, bevel=0.0)
+bulldog = box('bulldog_clip', 0.012, 0.006, 0.004, loc=(0.18, 0.14, 0.002), mat=steel, bevel=0.001)
+badge = box('badge_card', 0.086, 0.054, 0.001, loc=(0.18, 0.02, 0.0005), mat=paper, bevel=0.001)
+header_band = box('badge_header', 0.086, 0.010, 0.0002, loc=(0.18, 0.042, 0.0007), mat=matte_black, bevel=0.0)
 
 # ---------------------------------------------------------------- tie clip + cufflinks
-tieclip = box('tie_clip', 0.055, 0.006, 0.002, loc=(-0.05, -0.10, -0.006), mat=steel, bevel=0.001)
-cuff1 = cyl('cufflink_flat', 0.0075, 0.004, loc=(-0.10, -0.05, -0.006), rot=(0,0,0), mat=steel, seg=32, bevel=0.0)
-cuff2 = cyl('cufflink_side', 0.0075, 0.004, loc=(-0.07, -0.05, -0.002), rot=(math.pi/2,0,0), mat=steel, seg=32, bevel=0.0)
+tieclip = box('tie_clip', 0.055, 0.006, 0.002, loc=(0.10, -0.15, 0.001), mat=steel, bevel=0.001)
+cuff1 = cyl('cufflink_flat', 0.0075, 0.004, loc=(0.22, 0.10, 0.002), rot=(0,0,0), mat=steel, seg=32, bevel=0.0)
+cuff2 = cyl('cufflink_side', 0.0075, 0.004, loc=(0.25, 0.12, 0.0075), rot=(math.pi/2,0,0), mat=steel, seg=32, bevel=0.0)
 
 # ---------------------------------------------------------------- camera helper
 def render_image(v, cam_loc, target):
@@ -309,10 +298,10 @@ def bbox_center(names):
     if not xs: return (0,0,0)
     return ( (min(xs)+max(xs))/2, (min(ys)+max(ys))/2, (min(zs)+max(zs))/2 )
 
-_views = [('p1_02_hero', (0.5, -0.5, 0.4), (0,0,0.05)),
-          ('p1_02_clipboard', (0.05, -0.05, 0.5), (0,0,0.0)),
-          ('p1_02_pen', (0.13, -0.15, 0.12), (0.13,0.0,0.008)),
-          ('p1_02_badge', (0.05, 0.12, -0.28), (0.01,0.15,-0.32))]
+_views = [('p1_02_hero', (0.4, -0.55, 0.45), (0.05,-0.02,0.02)),
+          ('p1_02_clipboard', (0, -0.02, 0.4), (0,-0.02,0.0)),
+          ('p1_02_badge', (0.18, 0.02, 0.15), (0.18,0.02,0.0)),
+          ('p1_02_flatlay', (0.05, -0.02, 0.6), (0.05,-0.02,0.0))]
 if view:
     for vn, vl, vt in _views:
         if vn == view:
@@ -341,6 +330,23 @@ for nm in ['clipboard_board','paper_sheet','pen_body','folder','badge_card']:
     b = bb(nm)
     if b:
         print(f'BBOX_{nm}: x={b[0]:.4f}..{b[1]:.4f} y={b[2]:.4f}..{b[3]:.4f} z={b[4]:.4f}..{b[5]:.4f}')
+
+# objects whose highest point sits above the paper sheet
+paper_obj = bpy.data.objects.get('paper_sheet')
+paper_top_z = 0.00415 + 0.00015
+print('OBJECTS_ABOVE_PAPER:')
+for o in sorted(bpy.context.scene.objects, key=lambda x: x.name):
+    if o.type != 'MESH': continue
+    zs = [(o.matrix_world @ Vector(vv)).z for vv in o.bound_box]
+    if max(zs) > paper_top_z:
+        print(f'  {o.name} (max_z={max(zs):.4f})')
+
+# lowest point of every object in mm
+print('OBJECT_LOWEST_MM:')
+for o in sorted(bpy.context.scene.objects, key=lambda x: x.name):
+    if o.type != 'MESH': continue
+    zs = [(o.matrix_world @ Vector(vv)).z for vv in o.bound_box]
+    print(f'  {o.name}: {min(zs)*1000:.1f} mm')
 
 # ---------------------------------------------------------------- export GLB
 floor_obj = bpy.data.objects.get('desk')
