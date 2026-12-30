@@ -118,9 +118,9 @@ def make_paper(name):
     bsdf = node(nt, 'ShaderNodeBsdfPrincipled', (300,0))
     out = node(nt, 'ShaderNodeOutputMaterial', (600,0))
     link(nt, bsdf.outputs['BSDF'], out.inputs['Surface'])
-    bsdf.inputs['Base Color'].default_value = (0.72, 0.72, 0.72, 1)
+    bsdf.inputs['Base Color'].default_value = (0.80, 0.80, 0.80, 1)
     bsdf.inputs['Metallic'].default_value = 0.0
-    bsdf.inputs['Roughness'].default_value = 0.80
+    bsdf.inputs['Roughness'].default_value = 0.90
     try:
         bsdf.inputs['Specular IOR Level'].default_value = 0.0
         bsdf.inputs['Specular Tint'].default_value = (0,0,0,1)
@@ -158,11 +158,30 @@ bpy.context.scene.cycles.use_denoising = False
 bpy.context.scene.render.resolution_x = 1600
 bpy.context.scene.render.resolution_y = 1000
 
+def make_dark_grey(name):
+    mat = bpy.data.materials.new(name); mat.use_nodes = True
+    nt = mat.node_tree
+    for n in list(nt.nodes): nt.nodes.remove(n)
+    bsdf = node(nt, 'ShaderNodeBsdfPrincipled', (300,0))
+    out = node(nt, 'ShaderNodeOutputMaterial', (600,0))
+    link(nt, bsdf.outputs['BSDF'], out.inputs['Surface'])
+    bsdf.inputs['Base Color'].default_value = (0.30, 0.30, 0.30, 1)
+    bsdf.inputs['Metallic'].default_value = 0.0
+    bsdf.inputs['Roughness'].default_value = 0.70
+    try:
+        bsdf.inputs['Specular IOR Level'].default_value = 0.0
+        bsdf.inputs['Specular Tint'].default_value = (0,0,0,1)
+        bsdf.inputs['Coat Weight'].default_value = 0.0
+        bsdf.inputs['Sheen Weight'].default_value = 0.0
+    except: pass
+    return mat
+
 matte_black = make_matte_black('matte_black')
 dark_steel = make_dark_steel('dark_steel')
 steel = make_steel('steel')
 paper = make_paper('paper')
 manila = make_manila('manila')
+dark_grey = make_dark_grey('dark_grey')
 
 print('MATERIAL_LIST:', [m.name for m in bpy.data.materials])
 
@@ -176,9 +195,9 @@ def add_light(name, typ, loc, energy, color=(1,1,1), size=1.0):
     except Exception: pass
     return l
 
-add_light('key', 'AREA', (3.0, -2.0, 3.0), 220, (1,1,1), size=5.0)
-add_light('fill', 'AREA', (0.0, 2.0, 0.0), 90, (1,1,1), size=4.0)
-add_light('rim', 'AREA', (0.0, -2.0, 0.0), 140, (1,1,1), size=4.0)
+add_light('key', 'AREA', (2.6, -1.8, 2.6), 260, (1,1,1), size=5.0)
+add_light('fill', 'AREA', (0.0, 2.0, 0.0), 110, (1,1,1), size=4.0)
+add_light('rim', 'AREA', (0.0, -2.0, 0.0), 170, (1,1,1), size=4.0)
 
 world = bpy.context.scene.world; world.use_nodes = True
 wn = world.node_tree
@@ -217,9 +236,9 @@ bpy.context.view_layer.objects.active = board
 board.select_set(True); bpy.ops.object.shade_smooth(); board.select_set(False)
 
 # ---------------------------------------------------------------- clip
-clip = box('clip', 0.090, 0.030, 0.012, loc=(0, 0.100, 0.010), mat=dark_steel, bevel=0.002)
-lever = box('clip_lever', 0.060, 0.008, 0.004, loc=(0, 0.112, 0.008), mat=dark_steel, bevel=0.001)
-pin = cyl('clip_pin', 0.002, 0.090, loc=(0, 0.088, 0.010), rot=(0, math.pi/2, 0), mat=dark_steel, seg=24, bevel=0.0)
+clip = box('clip', 0.090, 0.030, 0.012, loc=(0, 0.100, 0.006), mat=dark_steel, bevel=0.002)
+lever = box('clip_lever', 0.060, 0.008, 0.004, loc=(0, 0.112, 0.004), mat=dark_steel, bevel=0.001)
+pin = cyl('clip_pin', 0.002, 0.090, loc=(0, 0.088, 0.006), rot=(0, math.pi/2, 0), mat=dark_steel, seg=24, bevel=0.0)
 
 # ---------------------------------------------------------------- paper sheet (landscape on board)
 paper_obj = box('paper_sheet', 0.297, 0.210, 0.0003, loc=(0, 0.085-0.105, 0.00415), mat=paper, bevel=0.0)
@@ -230,7 +249,7 @@ paper_obj.location = (0, 0.085 - 0.105, 0.00415)
 for k in range(3):
     hl = box(f'header_line_{k}', 0.120, 0.002, 0.0005, loc=(0, 0.060 - k*0.003, 0.0044), mat=dark_steel, bevel=0.0)
 # signature rule
-sig = box('signature_rule', 0.060, 0.012, 0.0005, loc=(0.06, 0.085 - 0.18, 0.0044), mat=dark_steel, bevel=0.0)
+sig = box('signature_rule', 0.060, 0.0005, 0.0003, loc=(0.06, 0.015, 0.00445), mat=dark_grey, bevel=0.0)
 
 # ---------------------------------------------------------------- pen
 pen_body = cyl('pen_body', 0.0045, 0.132, loc=(0.13, 0.0, 0.0085), rot=(0, math.pi/2, 0), mat=matte_black, seg=32, bevel=0.0)
@@ -243,20 +262,34 @@ pen_grip = cyl('pen_grip', 0.0045, 0.030, loc=(0.13-0.051, 0.0, 0.0085), rot=(0,
 pen_clip = box('pen_clip', 0.030, 0.004, 0.002, loc=(0.13-0.02, 0.0045, 0.0095), mat=steel, bevel=0.0005)
 
 # ---------------------------------------------------------------- folder
-folder = box('folder', 0.240, 0.320, 0.0015, loc=(-0.06, -0.05, 0.00075), mat=manila, bevel=0.002)
-tab = box('folder_tab', 0.018, 0.004, 0.0015, loc=(-0.06, 0.112, 0.00075), mat=manila, bevel=0.001)
+folder = box('folder', 0.240, 0.320, 0.0015, loc=(-0.24, -0.05, 0.00075), mat=manila, bevel=0.002)
+tab = box('folder_tab', 0.018, 0.004, 0.0015, loc=(-0.24, 0.112, 0.00075), mat=manila, bevel=0.001)
 for k in range(4):
-    sh = box(f'folder_sheet_{k}', 0.230, 0.310, 0.0003, loc=(-0.06, -0.05, 0.00075 + 0.0004*(k+1)), mat=paper, bevel=0.0)
+    sh = box(f'folder_sheet_{k}', 0.230, 0.310, 0.0003, loc=(-0.24, -0.05, 0.00075 + 0.0004*(k+1)), mat=paper, bevel=0.0)
 
 # ---------------------------------------------------------------- lanyard + badge (laid flat on desk)
-strap = box('lanyard_strap', 0.380, 0.020, 0.001, loc=(0.18, -0.05, 0.0005), mat=dark_steel, bevel=0.0)
-bulldog = box('bulldog_clip', 0.012, 0.006, 0.004, loc=(0.18, 0.14, 0.002), mat=steel, bevel=0.001)
-badge = box('badge_card', 0.086, 0.054, 0.001, loc=(0.18, 0.02, 0.0005), mat=paper, bevel=0.001)
-header_band = box('badge_header', 0.086, 0.010, 0.0002, loc=(0.18, 0.042, 0.0007), mat=matte_black, bevel=0.0)
+# curved lanyard strap on desk beside board (gentle curve)
+import math as _m
+P0 = (0.20, 0.13); P1 = (0.22, 0.00); P2 = (0.24, -0.13)
+N = 10
+seg_len = 0.040
+for i in range(N):
+    t = (i + 0.5) / N
+    bx = (1-t)**2*P0[0] + 2*(1-t)*t*P1[0] + t**2*P2[0]
+    by = (1-t)**2*P0[1] + 2*(1-t)*t*P1[1] + t**2*P2[1]
+    dx = 2*(1-t)*(P1[0]-P0[0]) + 2*t*(P2[0]-P1[0])
+    dy = 2*(1-t)*(P1[1]-P0[1]) + 2*t*(P2[1]-P1[1])
+    ang = _m.atan2(dy, dx)
+    box(f'lanyard_strap_{i}', seg_len, 0.020, 0.001, loc=(bx, by, 0.0005), rot=(0,0,ang), mat=dark_steel, bevel=0.0)
+# bulldog clip at strap end near badge
+bulldog = box('bulldog_clip', 0.012, 0.006, 0.004, loc=(0.22, -0.09, 0.002), mat=steel, bevel=0.001)
+# badge card flat at end of strap
+badge = box('badge_card', 0.086, 0.054, 0.001, loc=(0.24, -0.13, 0.0005), mat=paper, bevel=0.001)
+header_band = box('badge_header', 0.086, 0.010, 0.0002, loc=(0.24, -0.102, 0.0007), mat=matte_black, bevel=0.0)
 
 # ---------------------------------------------------------------- tie clip + cufflinks
 tieclip = box('tie_clip', 0.055, 0.006, 0.002, loc=(0.10, -0.15, 0.001), mat=steel, bevel=0.001)
-cuff1 = cyl('cufflink_flat', 0.0075, 0.004, loc=(0.22, 0.10, 0.002), rot=(0,0,0), mat=steel, seg=32, bevel=0.0)
+cuff1 = cyl('cufflink_flat', 0.0075, 0.004, loc=(0.27, 0.06, 0.002), rot=(0,0,0), mat=steel, seg=32, bevel=0.0)
 cuff2 = cyl('cufflink_side', 0.0075, 0.004, loc=(0.25, 0.12, 0.0075), rot=(math.pi/2,0,0), mat=steel, seg=32, bevel=0.0)
 
 # ---------------------------------------------------------------- camera helper
@@ -280,6 +313,9 @@ def render_image(v, cam_loc, target):
     lum = 0.2126*rgb[:,0] + 0.7152*rgb[:,1] + 0.0722*rgb[:,2]
     pct = 100.0 * (lum > 0.98).sum() / len(lum)
     print(f'IMAGE_STATS {v}: mean={lum.mean():.4f} std={lum.std():.4f} min={lum.min():.4f} max={lum.max():.4f} pct_above_0.98={pct:.4f}%')
+    mask = (lum > 0.30) & (lum < 0.99)
+    if mask.sum() > 0:
+        print(f'PAPER_AREA_MEAN {v}: {lum[mask].mean():.4f} (n={mask.sum()})')
     bpy.data.images.remove(img)
 
 view = None
@@ -298,10 +334,10 @@ def bbox_center(names):
     if not xs: return (0,0,0)
     return ( (min(xs)+max(xs))/2, (min(ys)+max(ys))/2, (min(zs)+max(zs))/2 )
 
-_views = [('p1_02_hero', (0.4, -0.55, 0.45), (0.05,-0.02,0.02)),
+_views = [('p1_02_hero', (0.5, -0.6, 0.5), (0.05,-0.04,0.02)),
           ('p1_02_clipboard', (0, -0.02, 0.4), (0,-0.02,0.0)),
-          ('p1_02_badge', (0.18, 0.02, 0.15), (0.18,0.02,0.0)),
-          ('p1_02_flatlay', (0.05, -0.02, 0.6), (0.05,-0.02,0.0))]
+          ('p1_02_badge', (0.24, -0.13, 0.15), (0.24,-0.13,0.0)),
+          ('p1_02_flatlay', (0.05, -0.04, 0.6), (0.05,-0.04,0.0))]
 if view:
     for vn, vl, vt in _views:
         if vn == view:
@@ -326,7 +362,7 @@ def bb(name):
         xs.append(wv.x); ys.append(wv.y); zs.append(wv.z)
     return (min(xs),max(xs),min(ys),max(ys),min(zs),max(zs))
 
-for nm in ['clipboard_board','paper_sheet','pen_body','folder','badge_card']:
+for nm in ['clipboard_board','paper_sheet','pen_body','folder','badge_card','clip']:
     b = bb(nm)
     if b:
         print(f'BBOX_{nm}: x={b[0]:.4f}..{b[1]:.4f} y={b[2]:.4f}..{b[3]:.4f} z={b[4]:.4f}..{b[5]:.4f}')
@@ -347,6 +383,32 @@ for o in sorted(bpy.context.scene.objects, key=lambda x: x.name):
     if o.type != 'MESH': continue
     zs = [(o.matrix_world @ Vector(vv)).z for vv in o.bound_box]
     print(f'  {o.name}: {min(zs)*1000:.1f} mm')
+
+# ---------------------------------------------------------------- overlap test
+main_parts = ['clipboard_board','paper_sheet','clip','pen_body','folder','badge_card','tie_clip','cufflink_flat','cufflink_side','lanyard_strap_0','header_line_0','header_line_1','header_line_2','signature_rule']
+# include all strap segments
+for i in range(1,10):
+    main_parts.append(f'lanyard_strap_{i}')
+def get_bb(name):
+    o = bpy.data.objects.get(name)
+    if not o: return None
+    xs=[];ys=[];zs=[]
+    for vv in o.bound_box:
+        wv = o.matrix_world @ Vector(vv)
+        xs.append(wv.x); ys.append(wv.y); zs.append(wv.z)
+    return (min(xs),max(xs),min(ys),max(ys),min(zs),max(zs))
+print('OVERLAP_TEST:')
+for i in range(len(main_parts)):
+    for j in range(i+1, len(main_parts)):
+        a = main_parts[i]; b = main_parts[j]
+        ba = get_bb(a); bb_ = get_bb(b)
+        if not ba or not bb_: continue
+        eps = 1e-6
+        ix = not (ba[1] < bb_[0] - eps or bb_[1] < ba[0] - eps)
+        iy = not (ba[3] < bb_[2] - eps or bb_[3] < ba[2] - eps)
+        iz = not (ba[5] < bb_[4] - eps or bb_[5] < ba[4] - eps)
+        hit = ix and iy and iz
+        print(f'  {a} <-> {b}: {"INTERSECT" if hit else "no"}')
 
 # ---------------------------------------------------------------- export GLB
 floor_obj = bpy.data.objects.get('desk')
