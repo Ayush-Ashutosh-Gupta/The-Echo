@@ -1,5 +1,6 @@
-import bpy, os, math, sys, random, bmesh
+import bpy, os, math, sys, random
 import numpy as np
+import bmesh
 from mathutils import Vector
 
 ROOT = "/workspace/chats/f810ccacde4a924bdf2ebef6"
@@ -22,10 +23,7 @@ def node(nt, typ, loc=(0,0), **kw):
 
 def link(nt, a, b): nt.links.new(a, b)
 
-BEVEL_W = 0.001
-BEVEL_SEG = 4
-
-def make_mesh(name, verts, faces, mat, smooth=True):
+def make_mesh(name, verts, faces, mat, smooth=False):
     mesh = bpy.data.meshes.new(name)
     mesh.from_pydata([tuple(v) for v in verts], [], faces)
     mesh.update()
@@ -40,48 +38,62 @@ def make_mesh(name, verts, faces, mat, smooth=True):
         obj.select_set(False)
     return obj
 
-def subdivide_mesh(obj, cuts=2, smooth=0.0):
+def subdivide_simple(obj, levels=1):
     bpy.context.view_layer.objects.active = obj
     obj.select_set(True)
-    bpy.ops.object.mode_set(mode='EDIT')
-    bpy.ops.mesh.select_all(action='SELECT')
-    bpy.ops.mesh.subdivide(number_cuts=cuts)
-    bpy.ops.object.mode_set(mode='OBJECT')
+    for _ in range(levels):
+        mod = obj.modifiers.new(name='sub', type='SUBSURF')
+        mod.subdivision_type = 'SIMPLE'
+        mod.levels = 1
+        bpy.ops.object.modifier_apply(modifier=mod.name)
     obj.select_set(False)
 
-def box(name, sx, sy, sz, loc=(0,0,0), mat=None, bevel=BEVEL_W, rot=(0,0,0), smooth=True):
-    bpy.ops.mesh.primitive_cube_add(size=1, location=loc)
-    obj = bpy.context.active_object; obj.name = name
-    obj.scale = (sx, sy, sz)
-    bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
-    if rot != (0,0,0):
-        obj.rotation_euler = rot; bpy.ops.object.transform_apply(location=False, rotation=True, scale=False)
-    if bevel > 0:
-        mod = obj.modifiers.new('bevel','BEVEL'); mod.width = bevel; mod.segments = BEVEL_SEG
-        bpy.ops.object.modifier_apply(modifier='bevel')
-    if mat: obj.data.materials.append(mat)
-    if smooth:
-        bpy.context.view_layer.objects.active = obj
-        obj.select_set(True)
-        bpy.ops.object.shade_smooth()
-        obj.select_set(False)
-    return obj
+def make_mat_concrete(name):
+    mat = bpy.data.materials.new(name); mat.use_nodes = True
+    nt = mat.node_tree
+    for n in list(nt.nodes): nt.nodes.remove(n)
+    bsdf = node(nt, 'ShaderNodeBsdfPrincipled', (400,0))
+    out = node(nt, 'ShaderNodeOutputMaterial', (700,0))
+    link(nt, bsdf.outputs['BSDF'], out.inputs['Surface'])
+    texcoord = node(nt, 'ShaderNodeTexCoord', (-600,0))
+    noise = node(nt, 'ShaderNodeTexNoise', (-400,0))
+    noise.inputs['Scale'].default_value = 8.0
+    noise.inputs['Detail'].default_value = 2.0
+    ramp = node(nt, 'ShaderNodeMapRange', (-200,0))
+    ramp.inputs['From Min'].default_value = 0.0
+    ramp.inputs['From Max'].default_value = 1.0
+    ramp.inputs['To Min'].default_value = 0.22*0.85
+    ramp.inputs['To Max'].default_value = 0.22*1.15
+    link(nt, texcoord.outputs['Object'], noise.inputs['Vector'])
+    link(nt, noise.outputs['Fac'], ramp.inputs['Value'])
+    link(nt, ramp.outputs['Result'], bsdf.inputs['Base Color'])
+    rnoise = node(nt, 'ShaderNodeTexNoise', (-400,-200))
+    rnoise.inputs['Scale'].default_value = 12.0
+    rmap = node(nt, 'ShaderNodeMapRange', (-200,-200))
+    rmap.inputs['From Min'].default_value = 0.0
+    rmap.inputs['From Max'].default_value = 1.0
+    rmap.inputs['To Min'].default_value = 0.70
+    rmap.inputs['To Max'].default_value = 0.95
+    link(nt, texcoord.outputs['Object'], rnoise.inputs['Vector'])
+    link(nt, rnoise.outputs['Fac'], rmap.inputs['Value'])
+    link(nt, rmap.outputs['Result'], bsdf.inputs['Roughness'])
+    bsdf.inputs['Metallic'].default_value = 0.0
+    bump = node(nt, 'ShaderNodeBump', (200,-100))
+    bump.inputs['Strength'].default_value = 0.3
+    bump.inputs['Distance'].default_value = 0.001
+    bnoise = node(nt, 'ShaderNodeTexNoise', (-100,-100))
+    bnoise.inputs['Scale'].default_value = 40.0
+    link(nt, texcoord.outputs['Object'], bnoise.inputs['Vector'])
+    link(nt, bnoise.outputs['Fac'], bump.inputs['Height'])
+    link(nt, bump.outputs['Normal'], bsdf.inputs['Normal'])
+    try:
+        bsdf.inputs['Specular IOR Level'].default_value = 0.0
+        bsdf.inputs['Coat Weight'].default_value = 0.0
+        bsdf.inputs['Sheen Weight'].default_value = 0.0
+    except: pass
+    return mat
 
-def cyl(name, r, h, loc=(0,0,0), rot=(0,0,0), mat=None, seg=32, bevel=BEVEL_W):
-    bpy.ops.mesh.primitive_cylinder_add(radius=r, depth=h, location=loc, vertices=seg)
-    obj = bpy.context.active_object; obj.name = name
-    if rot != (0,0,0): obj.rotation_euler = rot
-    if bevel > 0:
-        mod = obj.modifiers.new('bevel','BEVEL'); mod.width = bevel; mod.segments = BEVEL_SEG
-        bpy.ops.object.modifier_apply(modifier='bevel')
-    if mat: obj.data.materials.append(mat)
-    bpy.context.view_layer.objects.active = obj
-    obj.select_set(True)
-    bpy.ops.object.shade_smooth()
-    obj.select_set(False)
-    return obj
-
-def make_mat(name, base, rough, metallic=0.0, emission=None, estrength=0.0):
+def make_mat(name, base, rough, metallic=0.0, emission=None, estrength=0.0, camera_only=False):
     mat = bpy.data.materials.new(name); mat.use_nodes = True
     nt = mat.node_tree
     for n in list(nt.nodes): nt.nodes.remove(n)
@@ -100,13 +112,15 @@ def make_mat(name, base, rough, metallic=0.0, emission=None, estrength=0.0):
     if emission is not None:
         try:
             bsdf.inputs['Emission Color'].default_value = (emission[0], emission[1], emission[2], 1)
-            # make emission visible to camera only, so it does not light the edges
-            lp = node(nt, 'ShaderNodeLightPath', (100, -100))
-            mul = node(nt, 'ShaderNodeMath', (200, -100))
-            mul.operation = 'MULTIPLY'
-            nt.links.new(lp.outputs['Is Camera Ray'], mul.inputs[0])
-            mul.inputs[1].default_value = estrength
-            nt.links.new(mul.outputs['Value'], bsdf.inputs['Emission Strength'])
+            if camera_only:
+                lp = node(nt, 'ShaderNodeLightPath', (100, -100))
+                mul = node(nt, 'ShaderNodeMath', (200, -100))
+                mul.operation = 'MULTIPLY'
+                nt.links.new(lp.outputs['Is Camera Ray'], mul.inputs[0])
+                mul.inputs[1].default_value = estrength
+                nt.links.new(mul.outputs['Value'], bsdf.inputs['Emission Strength'])
+            else:
+                bsdf.inputs['Emission Strength'].default_value = estrength
         except Exception:
             try:
                 bsdf.inputs['Emission Strength'].default_value = estrength
@@ -114,33 +128,30 @@ def make_mat(name, base, rough, metallic=0.0, emission=None, estrength=0.0):
                 pass
     return mat
 
-# ---------------------------------------------------------------- setup
 clear_scene()
 bpy.context.scene.render.engine = 'CYCLES'
 bpy.context.scene.view_settings.view_transform = 'Standard'
 bpy.context.scene.view_settings.look = 'None'
 bpy.context.scene.view_settings.exposure = 0.0
-bpy.context.scene.cycles.samples = 160
+bpy.context.scene.cycles.samples = int(os.environ.get('P1_SAMPLES','160'))
 bpy.context.scene.cycles.use_denoising = False
 bpy.context.scene.render.resolution_x = 1600
 bpy.context.scene.render.resolution_y = 1000
 
-random.seed(1)
+random.seed(42)
 
-# materials
-concrete = make_mat('concrete', 0.30, 0.85)
+concrete = make_mat_concrete('concrete')
 fresh_concrete = make_mat('fresh_concrete', 0.55, 0.90)
 rusted_rebar = make_mat('rusted_rebar', 0.12, 0.60, metallic=1.0)
-rift_glow = make_mat('rift_glow', 0.0, 1.0, emission=(0.62,0.66,1.00), estrength=6.0)
+rift_glow = make_mat('rift_glow', 0.0, 1.0, emission=(0.55,0.62,1.00), estrength=1.2, camera_only=True)
 
 print('MATERIAL_LIST:', [m.name for m in bpy.data.materials])
-print('MATERIAL concrete: base=0.30 roughness=0.85')
+print('MATERIAL concrete: albedo 0.22 (varied +/-15%), roughness 0.70-0.95, bump 1mm')
 print('MATERIAL fresh_concrete: base=0.55 roughness=0.90')
 print('MATERIAL rusted_rebar: base=0.12 roughness=0.60 metallic=1.0')
-print('MATERIAL rift_glow: emission=(0.62,0.66,1.00) strength=6.0')
+print('MATERIAL rift_glow: emission=(0.55,0.62,1.00) strength=1.2')
 
-# ---------------------------------------------------------------- lighting
-_lights = []
+_lights = {}
 def add_light(name, typ, loc, energy, color=(1,1,1), size=1.0):
     bpy.ops.object.light_add(type=typ, location=loc)
     l = bpy.context.active_object; l.name = name
@@ -148,63 +159,132 @@ def add_light(name, typ, loc, energy, color=(1,1,1), size=1.0):
     if typ == 'AREA': l.data.size = size
     try: l.data.specular_factor = 0.0
     except Exception: pass
-    _lights.append(l)
+    _lights[name] = l
     return l
 
-add_light('key', 'AREA', (2.6, -1.8, 2.6), 260, (1,1,1), size=5.0)
-add_light('fill', 'AREA', (0.0, 2.0, 0.0), 110, (1,1,1), size=4.0)
-add_light('rim', 'AREA', (0.0, -2.0, 0.0), 170, (1,1,1), size=4.0)
+add_light('key', 'AREA', (2.2, -1.5, 2.0), 120, (1,1,1), size=5.0)
+add_light('fill', 'AREA', (0.0, 2.0, 0.0), 60, (1,1,1), size=4.0)
+add_light('rim', 'AREA', (0.0, -2.0, 0.0), 90, (1,1,1), size=4.0)
 
 world = bpy.context.scene.world; world.use_nodes = True
 wn = world.node_tree
 for n in list(wn.nodes): wn.nodes.remove(n)
 bg = wn.nodes.new('ShaderNodeBackground')
 outw = wn.nodes.new('ShaderNodeOutputWorld')
-bg.inputs['Color'].default_value = (0.28, 0.28, 0.28, 1)
-bg.inputs['Strength'].default_value = 0.28
+bg.inputs['Color'].default_value = (0.18, 0.18, 0.18, 1)
+bg.inputs['Strength'].default_value = 0.18
 wn.links.new(bg.outputs['Background'], outw.inputs['Surface'])
 
 def set_lights(enabled):
-    for l in _lights:
-        l.data.energy = l.data.energy if enabled else 0.0
-    # restore energies if re-enabled handled by caller; use stored base
-    # simpler: set energy based on name
-    base = {'key':260,'fill':110,'rim':170}
-    for l in _lights:
-        if enabled:
-            l.data.energy = base.get(l.name, 100)
-        else:
-            l.data.energy = 0.0
-    bg.inputs['Strength'].default_value = 0.28 if enabled else 0.0
+    base = {'key':120,'fill':60,'rim':90}
+    for name,l in _lights.items():
+        l.data.energy = base[name] if enabled else 0.0
+    bg.inputs['Strength'].default_value = 0.18 if enabled else 0.0
 
-# ---------------------------------------------------------------- rift centerline (jagged)
-cl_pts = [(-1.0, 0.05), (-0.8, -0.04), (-0.6, 0.10), (-0.4, -0.12), (-0.2, 0.08),
-          (0.0, -0.06), (0.2, 0.11), (0.4, -0.09), (0.6, 0.07), (0.8, -0.10), (1.0, 0.04)]
-cl_w = [0.06, 0.07, 0.08, 0.09, 0.10, 0.105, 0.11, 0.12, 0.125, 0.13, 0.14]
+# ---------------------------------------------------------------- rift centerline
+cl_ctrl = [(-1.0, 0.05), (-0.8, -0.04), (-0.6, 0.10), (-0.4, -0.12), (-0.2, 0.08),
+           (0.0, -0.06), (0.2, 0.11), (0.4, -0.09), (0.6, 0.07), (0.8, -0.10), (1.0, 0.04)]
+cl_ctrl_w = [0.06, 0.07, 0.08, 0.09, 0.10, 0.105, 0.11, 0.12, 0.125, 0.13, 0.14]
 
 def interp_cl(xq):
-    if xq <= cl_pts[0][0]:
-        return cl_pts[0][1], cl_w[0]
-    if xq >= cl_pts[-1][0]:
-        return cl_pts[-1][1], cl_w[-1]
-    for i in range(len(cl_pts)-1):
-        x0,y0 = cl_pts[i]; x1,y1 = cl_pts[i+1]
+    if xq <= cl_ctrl[0][0]: return cl_ctrl[0][1], cl_ctrl_w[0]
+    if xq >= cl_ctrl[-1][0]: return cl_ctrl[-1][1], cl_ctrl_w[-1]
+    for i in range(len(cl_ctrl)-1):
+        x0,y0 = cl_ctrl[i]; x1,y1 = cl_ctrl[i+1]
         if x0 <= xq <= x1:
             t = (xq-x0)/(x1-x0)
-            y = y0 + t*(y1-y0)
-            w = cl_w[i] + t*(cl_w[i+1]-cl_w[i])
-            return y, w
-    return cl_pts[-1][1], cl_w[-1]
+            return y0 + t*(y1-y0), cl_ctrl_w[i] + t*(cl_ctrl_w[i+1]-cl_ctrl_w[i])
+    return cl_ctrl[-1][1], cl_ctrl_w[-1]
 
-# print gap width at 5 points
-print('GAP_WIDTH_MM:')
-for xq in [-1.0, -0.5, 0.0, 0.5, 1.0]:
-    y, w = interp_cl(xq)
-    print(f'  x={xq:.2f}: width={w*1000:.1f} mm')
+def sample_polyline(pts, spacing):
+    res = [pts[0]]
+    for k in range(len(pts)-1):
+        a = np.array(pts[k], float); b = np.array(pts[k+1], float)
+        L = np.linalg.norm(b-a)
+        n = max(1, int(round(L/spacing)))
+        for s in range(1, n+1):
+            t = s/n
+            p = tuple(a + t*(b-a))
+            if (abs(p[0]-res[-1][0])>1e-9 or abs(p[1]-res[-1][1])>1e-9):
+                res.append(p)
+    return res
+
+cl_main = sample_polyline(cl_ctrl, 0.05)
+cl_main_w = []
+for (x,y) in cl_main:
+    _,w = interp_cl(x)
+    cl_main_w.append(w)
+
+def normals_for(pts):
+    ns = []
+    for i in range(len(pts)):
+        if i == 0:
+            d = (pts[1][0]-pts[0][0], pts[1][1]-pts[0][1])
+        elif i == len(pts)-1:
+            d = (pts[-1][0]-pts[-2][0], pts[-1][1]-pts[-2][1])
+        else:
+            d = (pts[i+1][0]-pts[i-1][0], pts[i+1][1]-pts[i-1][1])
+        L = (d[0]**2+d[1]**2)**0.5
+        ns.append((-d[1]/L, d[0]/L))
+    return ns
+
+norms_main = normals_for(cl_main)
+
+random.seed(7)
+upper_edge = []
+lower_edge = []
+for i,(x,y) in enumerate(cl_main):
+    w = cl_main_w[i]
+    nx,ny = norms_main[i]
+    ju = random.uniform(-0.012, 0.012)
+    jl = random.uniform(-0.012, 0.012)
+    upper_edge.append((x + nx*(w/2 + ju), y + ny*(w/2 + ju)))
+    lower_edge.append((x - nx*(w/2 + jl), y - ny*(w/2 + jl)))
+
+branch1_ctrl = [(0.0, -0.06), (0.15, 0.20), (0.35, 0.40)]
+branch2_ctrl = [(0.4, -0.09), (0.25, -0.30), (0.05, -0.50)]
+
+def make_branch_edges(ctrl, base_width=0.07):
+    pts = sample_polyline(ctrl, 0.025)
+    if len(pts) > 20:
+        step = len(pts)/20
+        pts = [pts[int(i*step)] for i in range(20)]
+        if pts[-1] != sample_polyline(ctrl,0.025)[-1]:
+            pts.append(sample_polyline(ctrl,0.025)[-1])
+    norms = normals_for(pts)
+    cuml = [0.0]
+    for i in range(1,len(pts)):
+        d = ((pts[i][0]-pts[i-1][0])**2+(pts[i][1]-pts[i-1][1])**2)**0.5
+        cuml.append(cuml[-1]+d)
+    total = cuml[-1]
+    upper=[]; lower=[]
+    rseed = 11 if ctrl is branch1_ctrl else 13
+    random.seed(rseed)
+    for i,(x,y) in enumerate(pts):
+        frac = cuml[i]/total if total>0 else 0
+        jitter_mag = 0.004 + 0.012*frac
+        w = base_width
+        nx,ny = norms[i]
+        ju = random.uniform(-jitter_mag, jitter_mag)
+        jl = random.uniform(-jitter_mag, jitter_mag)
+        upper.append((x + nx*(w/2 + ju), y + ny*(w/2 + ju)))
+        lower.append((x - nx*(w/2 + jl), y - ny*(w/2 + jl)))
+    return pts, upper, lower
+
+b1_center, b1_upper, b1_lower = make_branch_edges(branch1_ctrl, 0.07)
+b2_center, b2_upper, b2_lower = make_branch_edges(branch2_ctrl, 0.07)
+
+print('GAP_WIDTH_MM (main, 5 points):')
+for idx in [0, len(cl_main)//4, len(cl_main)//2, 3*len(cl_main)//4, len(cl_main)-1]:
+    x,y = cl_main[idx]
+    _,w = interp_cl(x)
+    ux,uy = upper_edge[idx]; lx,ly = lower_edge[idx]
+    actual = ((ux-lx)**2+(uy-ly)**2)**0.5
+    print(f'  pt{idx} x={x:.2f} y={y:.3f} gap_width={w*1000:.1f} mm (jittered_edge_dist={actual*1000:.1f} mm)')
 
 # ---------------------------------------------------------------- floor plates
 THICK = 0.20
-def extrude_poly(name, poly2d, mat, skip_edges=None, inner_idx=None, bevel_rift=False):
+def extrude_poly_flat(name, poly2d, mat):
     n = len(poly2d)
     verts = []
     for (x,y) in poly2d:
@@ -212,59 +292,53 @@ def extrude_poly(name, poly2d, mat, skip_edges=None, inner_idx=None, bevel_rift=
     for (x,y) in poly2d:
         verts.append((x, y, -THICK))
     faces = []
-    # top face
     faces.append(list(range(n)))
-    # bottom face (reversed)
     faces.append(list(range(n, 2*n))[::-1])
-    # side faces
     for i in range(n):
         j = (i+1) % n
-        if skip_edges and (i,j) in skip_edges:
-            continue
-        if skip_edges and (j,i) in skip_edges:
-            continue
         faces.append([i, j, n+j, n+i])
     obj = make_mesh(name, verts, faces, mat)
-    subdivide_mesh(obj, cuts=18, smooth=0.0)
-    if bevel_rift and inner_idx:
-        vg = obj.vertex_groups.new(name='rift_edge')
-        for idx in inner_idx:
-            try:
-                vg.add([idx], 1.0, 'ADD')
-            except Exception:
-                pass
-        mod = obj.modifiers.new('bevel','BEVEL')
-        mod.width = 0.003
-        mod.segments = 2
-        mod.limit_method = 'VGROUP'
-        mod.vertex_group = 'rift_edge'
-        bpy.context.view_layer.objects.active = obj
-        obj.select_set(True)
-        bpy.ops.object.modifier_apply(modifier='bevel')
-        obj.select_set(False)
+    subdivide_simple(obj, 3)
     return obj
 
-# top-left plate
-inner_xs_tl = [round(0.0 - 0.1*k, 1) for k in range(0, 11)]  # 0.0..-1.0
-poly_tl = [(-1.2, 1.2), (0.0, 1.2)]
-inner_idx_tl = []
-for x in inner_xs_tl:
-    y, w = interp_cl(x)
-    inner_idx_tl.append(len(poly_tl))
-    poly_tl.append((x, y + w/2))
-poly_tl.append((-1.2, 0.0))
-# inner edges: between consecutive inner_idx vertices
-skip_tl = set()
-for a,b in zip(inner_idx_tl, inner_idx_tl[1:]):
-    skip_tl.add((a,b)); skip_tl.add((b,a))
-plate_tl = extrude_poly('slab_tl', poly_tl, concrete, skip_edges=skip_tl, inner_idx=inner_idx_tl, bevel_rift=True)
+def plate_top_left():
+    poly = [(-1.2, 1.2), (0.0, 1.2)]
+    for pt in reversed(upper_edge):
+        poly.append(pt)
+    poly.append((-1.2, 0.0))
+    return poly
 
-# broken face for tl inner edge
-bf_pts_tl = []
-for x in inner_xs_tl:
-    y,w = interp_cl(x)
-    bf_pts_tl.append((x, y + w/2))
-# create broken face mesh
+def plate_top_right():
+    poly = [(0.0, 1.2), (1.2, 1.2), (1.2, 0.0)]
+    for pt in reversed(upper_edge):
+        poly.append(pt)
+    return poly
+
+def plate_bottom_left():
+    poly = [(-1.2, -1.2), (0.0, -1.2)]
+    # find lower edge point near x=0
+    y0 = 0.0
+    for pt in lower_edge:
+        if abs(pt[0]) < 0.06:
+            y0 = pt[1]
+    poly.append((0.0, y0))
+    for pt in reversed(lower_edge):
+        poly.append(pt)
+    poly.append((-1.2, 0.0))
+    return poly
+
+def plate_bottom_right():
+    poly = [(0.0, -1.2), (1.2, -1.2), (1.2, 0.0)]
+    for pt in reversed(lower_edge):
+        poly.append(pt)
+    return poly
+
+plate_tl = extrude_poly_flat('slab_tl', plate_top_left(), concrete)
+plate_tr = extrude_poly_flat('slab_tr', plate_top_right(), concrete)
+plate_bl = extrude_poly_flat('slab_bl', plate_bottom_left(), concrete)
+plate_br = extrude_poly_flat('slab_br', plate_bottom_right(), concrete)
+
+# ---------------------------------------------------------------- broken faces
 def make_broken_face(name, pts, mat):
     n = len(pts)
     verts = []
@@ -275,262 +349,191 @@ def make_broken_face(name, pts, mat):
     faces = []
     for i in range(n-1):
         faces.append([i, i+1, n+i+1, n+i])
-    # roughen
-    random.seed(11)
+    random.seed(21)
     for vi in range(len(verts)):
         x,y,z = verts[vi]
         verts[vi] = (x + random.uniform(-0.004,0.004), y + random.uniform(-0.004,0.004), z + random.uniform(-0.003,0.003))
     obj = make_mesh(name, verts, faces, mat, smooth=False)
-    subdivide_mesh(obj, cuts=14, smooth=0.0)
+    subdivide_simple(obj, 3)
     return obj
 
-bf_tl = make_broken_face('broken_face_tl', bf_pts_tl, fresh_concrete)
+bf_upper = make_broken_face('broken_face_upper', upper_edge, fresh_concrete)
+bf_lower = make_broken_face('broken_face_lower', lower_edge, fresh_concrete)
+bf_b1u = make_broken_face('broken_face_b1u', b1_upper, fresh_concrete)
+bf_b1l = make_broken_face('broken_face_b1l', b1_lower, fresh_concrete)
+bf_b2u = make_broken_face('broken_face_b2u', b2_upper, fresh_concrete)
+bf_b2l = make_broken_face('broken_face_b2l', b2_lower, fresh_concrete)
 
-# top-right plate
-inner_xs_tr = [round(1.0 - 0.1*k, 1) for k in range(0, 11)]  # 1.0..0.0
-poly_tr = [(0.0, 1.2), (1.2, 1.2), (1.2, 0.0)]
-inner_idx_tr = []
-for x in inner_xs_tr:
-    y, w = interp_cl(x)
-    inner_idx_tr.append(len(poly_tr))
-    poly_tr.append((x, y + w/2))
-skip_tr = set()
-for a,b in zip(inner_idx_tr, inner_idx_tr[1:]):
-    skip_tr.add((a,b)); skip_tr.add((b,a))
-plate_tr = extrude_poly('slab_tr', poly_tr, concrete, skip_edges=skip_tr, inner_idx=inner_idx_tr, bevel_rift=True)
-bf_pts_tr = []
-for x in inner_xs_tr:
-    y,w = interp_cl(x)
-    bf_pts_tr.append((x, y + w/2))
-bf_tr = make_broken_face('broken_face_tr', bf_pts_tr, fresh_concrete)
-
-# bottom-left plate
-inner_xs_bl = [round(0.0 - 0.1*k, 1) for k in range(0, 11)]
-poly_bl = [(-1.2, -1.2), (0.0, -1.2), (0.0, None)]
-# fix: lower at x=0
-y0,w0 = interp_cl(0.0)
-poly_bl[2] = (0.0, y0 - w0/2)
-inner_idx_bl = []
-for x in inner_xs_bl:
-    y, w = interp_cl(x)
-    inner_idx_bl.append(len(poly_bl))
-    poly_bl.append((x, y - w/2))
-poly_bl.append((-1.2, 0.0))
-skip_bl = set()
-for a,b in zip(inner_idx_bl, inner_idx_bl[1:]):
-    skip_bl.add((a,b)); skip_bl.add((b,a))
-plate_bl = extrude_poly('slab_bl', poly_bl, concrete, skip_edges=skip_bl, inner_idx=inner_idx_bl, bevel_rift=True)
-bf_pts_bl = []
-for x in inner_xs_bl:
-    y,w = interp_cl(x)
-    bf_pts_bl.append((x, y - w/2))
-bf_bl = make_broken_face('broken_face_bl', bf_pts_bl, fresh_concrete)
-
-# bottom-right plate
-inner_xs_br = [round(1.0 - 0.1*k, 1) for k in range(0, 11)]
-poly_br = [(0.0, -1.2), (1.2, -1.2), (1.2, 0.0)]
-inner_idx_br = []
-for x in inner_xs_br:
-    y, w = interp_cl(x)
-    inner_idx_br.append(len(poly_br))
-    poly_br.append((x, y - w/2))
-skip_br = set()
-for a,b in zip(inner_idx_br, inner_idx_br[1:]):
-    skip_br.add((a,b)); skip_br.add((b,a))
-plate_br = extrude_poly('slab_br', poly_br, concrete, skip_edges=skip_br, inner_idx=inner_idx_br, bevel_rift=True)
-bf_pts_br = []
-for x in inner_xs_br:
-    y,w = interp_cl(x)
-    bf_pts_br.append((x, y - w/2))
-bf_br = make_broken_face('broken_face_br', bf_pts_br, fresh_concrete)
-
-# ---------------------------------------------------------------- branch grooves (shallow)
-# branch 1: from middle going up
-branch1_pts = [(0.0, -0.06), (0.15, 0.20), (0.35, 0.40)]
-branch2_pts = [(0.4, -0.09), (0.25, -0.30), (0.05, -0.50)]
-def groove(name, pts, mat):
-    # shallow box along polyline
+# ---------------------------------------------------------------- lip
+def make_lip(name, pts, mat):
     n = len(pts)
-    # build a thin mesh strip (top at 0, bottom at -0.02)
-    # use a simple series of boxes
+    verts = []
+    random.seed(31)
+    for (x,y) in pts:
+        verts.append((x, y, 0.0))
+    for (x,y) in pts:
+        ix = x + random.uniform(-0.006, 0.006)
+        iy = y + random.uniform(-0.006, 0.006)
+        iz = -random.uniform(0.0, 0.008)
+        verts.append((ix, iy, iz))
+    faces = []
     for i in range(n-1):
-        a = pts[i]; b = pts[i+1]
-        dx = b[0]-a[0]; dy = b[1]-a[1]
-        L = (dx*dx+dy*dy)**0.5
-        ang = math.atan2(dy, dx)
-        mx = (a[0]+b[0])/2; my = (a[1]+b[1])/2
-        box(f'{name}_{i}', L, 0.06, 0.02, loc=(mx, my, -0.01), rot=(0,0,ang), mat=mat, bevel=0.002)
-groove('branch1', branch1_pts, fresh_concrete)
-groove('branch2', branch2_pts, fresh_concrete)
+        faces.append([i, i+1, n+i+1, n+i])
+    obj = make_mesh(name, verts, faces, mat, smooth=False)
+    subdivide_simple(obj, 2)
+    return obj
 
-# ---------------------------------------------------------------- rebar
-def rebar_seg(name, a, b, mat):
-    dx = b[0]-a[0]; dy=b[1]-a[1]; dz=b[2]-a[2]
-    L = (dx*dx+dy*dy+dz*dz)**0.5
-    if L < 1e-6: return None
-    mid = ((a[0]+b[0])/2, (a[1]+b[1])/2, (a[2]+b[2])/2)
-    rot = Vector((dx,dy,dz)).to_track_quat('Z','Y').to_euler()
-    return cyl(name, 0.004, L, loc=mid, rot=rot, mat=mat, seg=16, bevel=0.0)
+lip_upper = make_lip('lip_upper', upper_edge, fresh_concrete)
+lip_lower = make_lip('lip_lower', lower_edge, fresh_concrete)
+lip_b1u = make_lip('lip_b1u', b1_upper, fresh_concrete)
+lip_b1l = make_lip('lip_b1l', b1_lower, fresh_concrete)
+lip_b2u = make_lip('lip_b2u', b2_upper, fresh_concrete)
+lip_b2l = make_lip('lip_b2l', b2_lower, fresh_concrete)
 
-random.seed(2)
-rebar_count = 0
-rebar_specs = [
-    (-0.7, 'upper'), (-0.3, 'upper'), (0.1, 'upper'), (0.5, 'upper'),
-    (-0.5, 'lower'), (0.3, 'lower'),
-]
-for (xi, side) in rebar_specs:
-    yb, w = interp_cl(xi)
-    if side == 'upper':
-        yb = yb + w/2
-        out = (0.0, 1.0, 0.4)
-    else:
-        yb = yb - w/2
-        out = (0.0, -1.0, 0.4)
-    start = (xi, yb, -0.10)
-    pts = [start]
-    cur = list(start)
-    for s in range(4):
-        seglen = 0.05 + random.uniform(-0.015, 0.015)
-        d = (out[0] + random.uniform(-0.3,0.3),
-             out[1] + random.uniform(-0.3,0.3),
-             out[2] + random.uniform(-0.15,0.15))
-        L = (d[0]**2+d[1]**2+d[2]**2)**0.5
-        d = (d[0]/L*seglen, d[1]/L*seglen, d[2]/L*seglen)
-        cur = (cur[0]+d[0], cur[1]+d[1], cur[2]+d[2])
-        pts.append(cur)
-    for i in range(len(pts)-1):
-        rebar_seg(f'rebar_{rebar_count}', pts[i], pts[i+1], rusted_rebar)
-        rebar_count += 1
+# ---------------------------------------------------------------- rebar (6 rods, same index)
+random.seed(5)
+# candidate indices with gap width >= 60mm
+_cands = [i for i in range(1, len(cl_main)-1) if ((upper_edge[i][0]-lower_edge[i][0])**2+(upper_edge[i][1]-lower_edge[i][1])**2)**0.5 >= 0.06]
+random.shuffle(_cands)
+rebar_rods = []
+used = set()
+kk = 0
+while len(rebar_rods) < 6 and kk < len(_cands):
+    idx = _cands[kk]; kk += 1
+    if idx in used: continue
+    used.add(idx)
+    ux,uy = upper_edge[idx]
+    lx,ly = lower_edge[idx]
+    z = -random.uniform(0.06, 0.09)
+    gapw = ((ux-lx)**2+(uy-ly)**2)**0.5
+    # rod with at least one 20deg bend: offset midpoint sideways by ~25%
+    a = (ux, uy, z)
+    b = (lx, ly, z)
+    span = (b[0]-a[0], b[1]-a[1])
+    perp = (-span[1], span[0])
+    plen = (perp[0]**2+perp[1]**2)**0.5
+    if plen > 0:
+        perp = (perp[0]/plen, perp[1]/plen)
+    bend = random.uniform(0.02, 0.04) * (1 if random.random() < 0.5 else -1)
+    mx = (a[0]+b[0])/2 + perp[0]*bend
+    my = (a[1]+b[1])/2 + perp[1]*bend
+    mz = z + random.uniform(-0.005, 0.005)
+    mid = (mx, my, mz)
+    for i,(s,e) in enumerate([(a,mid),(mid,b)]):
+        dx=e[0]-s[0]; dy=e[1]-s[1]; dz=e[2]-s[2]
+        L=(dx*dx+dy*dy+dz*dz)**0.5
+        if L < 1e-6: continue
+        midp=((s[0]+e[0])/2,(s[1]+e[1])/2,(s[2]+e[2])/2)
+        rot = Vector((dx,dy,dz)).to_track_quat('Z','Y').to_euler()
+        bpy.ops.mesh.primitive_cylinder_add(radius=0.004, depth=L, location=midp, vertices=16)
+        o = bpy.context.active_object; o.name = f'rebar_{len(rebar_rods)}_seg{i}'
+        o.rotation_euler = rot
+        o.data.materials.append(rusted_rebar)
+    rebar_rods.append(((ux,uy,z),(lx,ly,z),gapw))
+    k = len(rebar_rods)-1
+    print(f'REBAR_{k}: endpoint0=({ux:.4f},{uy:.4f},{z:.4f}) endpoint1=({lx:.4f},{ly:.4f},{z:.4f}) gap_width_at_rod={gapw*1000:.1f} mm')
 
-# ---------------------------------------------------------------- debris
-random.seed(3)
+# ---------------------------------------------------------------- debris (angular, bmesh convex hull)
+random.seed(9)
 chunks = []
 attempts = 0
-while len(chunks) < 18 and attempts < 3000:
+while len(chunks) < 18 and attempts < 5000:
     attempts += 1
-    seg = random.randrange(len(cl_pts)-1)
+    seg = random.randrange(len(cl_main)-1)
     t = random.random()
-    x = cl_pts[seg][0] + t*(cl_pts[seg+1][0]-cl_pts[seg][0])
-    y = cl_pts[seg][1] + t*(cl_pts[seg+1][1]-cl_pts[seg][1])
-    dx = cl_pts[seg+1][0]-cl_pts[seg][0]
-    dy = cl_pts[seg+1][1]-cl_pts[seg][1]
+    x = cl_main[seg][0] + t*(cl_main[seg+1][0]-cl_main[seg][0])
+    y = cl_main[seg][1] + t*(cl_main[seg+1][1]-cl_main[seg][1])
+    dx = cl_main[seg+1][0]-cl_main[seg][0]
+    dy = cl_main[seg+1][1]-cl_main[seg][1]
     L = (dx*dx+dy*dy)**0.5
     nx, ny = -dy/L, dx/L
     off = random.uniform(-0.6, 0.6)
     cx = x + nx*off
     cy = y + ny*off
-    if abs(cx) > 1.15 or abs(cy) > 1.15:
-        continue
-    # distance to centerline
+    if abs(cx) > 1.15 or abs(cy) > 1.15: continue
     mind = 1e9
-    for i in range(len(cl_pts)-1):
-        ax,ay = cl_pts[i]; bx,by = cl_pts[i+1]
+    for i in range(len(cl_main)-1):
+        ax,ay = cl_main[i]; bx,by = cl_main[i+1]
         vx,vy = bx-ax, by-ay
         wx,wy = cx-ax, cy-ay
         c1 = vx*wx + vy*wy
         c2 = vx*vx+vy*vy
-        if c1 <= 0:
-            d = (wx*wx+wy*wy)**0.5
-        elif c1 >= c2:
-            d = ((cx-bx)**2+(cy-by)**2)**0.5
+        if c1 <= 0: d = (wx*wx+wy*wy)**0.5
+        elif c1 >= c2: d = ((cx-bx)**2+(cy-by)**2)**0.5
         else:
             t2 = c1/c2
             projx = ax + t2*vx; projy = ay + t2*vy
             d = ((cx-projx)**2+(cy-projy)**2)**0.5
         mind = min(mind, d)
-    if mind < 0.13:
-        continue
-    sz = random.uniform(0.03, 0.12)
-    sy = sz * random.uniform(0.7, 1.3)
-    h = random.uniform(0.02, 0.06)
-    rot_z = random.uniform(0, 6.28)
+    if mind < 0.13: continue
+    longest = random.uniform(0.03, 0.12)
     ok = True
     for (px,py,ps,_) in chunks:
-        if (cx-px)**2 + (cy-py)**2 < (sz+ps)**2 * 0.55:
+        if (cx-px)**2 + (cy-py)**2 < (longest+ps)**2 * 0.55:
             ok = False; break
-    if not ok:
-        continue
-    chunks.append((cx, cy, sz, h))
-    # irregular chunk: subdivided cube with random vertex displacement
-    bpy.ops.mesh.primitive_cube_add(size=1, location=(cx, cy, h/2))
-    ch = bpy.context.active_object; ch.name = f'debris_{len(chunks)-1}'
-    ch.scale = (sz, sy, h)
+    if not ok: continue
+    chunks.append((cx, cy, longest, longest))
+    # angular chunk via bmesh convex hull of random points
+    bm = bmesh.new()
+    npts = random.randint(6, 9)
+    for _ in range(npts):
+        a = random.uniform(0, 2*math.pi)
+        b = random.uniform(-math.pi/2, math.pi/2)
+        r = random.uniform(0.4, 1.0)
+        bm.verts.new((r*math.cos(b)*math.cos(a), r*math.cos(b)*math.sin(a), r*math.sin(b)))
+    bm.verts.ensure_lookup_table()
+    bmesh.ops.convex_hull(bm, input=bm.verts)
+    mesh = bpy.data.meshes.new(f'debris_{len(chunks)-1}')
+    bm.to_mesh(mesh)
+    bm.free()
+    mesh.update()
+    obj = bpy.data.objects.new(f'debris_{len(chunks)-1}', mesh)
+    bpy.context.scene.collection.objects.link(obj)
+    # scale so longest side = longest
+    xs = [v.co.x for v in obj.data.vertices]; ys=[v.co.y for v in obj.data.vertices]; zs=[v.co.z for v in obj.data.vertices]
+    sx = max(xs)-min(xs); sy = max(ys)-min(ys); sz = max(zs)-min(zs)
+    mxs = max(sx,sy,sz)
+    sc = longest / mxs if mxs>0 else 1.0
+    obj.scale = (sc*random.uniform(0.8,1.2), sc*random.uniform(0.8,1.2), sc*random.uniform(0.4,0.9))
     bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
-    ch.rotation_euler = (0, 0, rot_z)
+    obj.rotation_euler = (random.uniform(0,2*math.pi), random.uniform(0,2*math.pi), random.uniform(0,2*math.pi))
     bpy.ops.object.transform_apply(location=False, rotation=True, scale=False)
-    bpy.context.view_layer.objects.active = ch
-    ch.select_set(True)
-    bpy.ops.object.mode_set(mode='EDIT')
-    bpy.ops.mesh.subdivide(number_cuts=1)
-    bpy.ops.object.mode_set(mode='OBJECT')
-    # displace vertices
-    random.seed(99 + len(chunks))
-    for v in ch.data.vertices:
-        v.co.x += random.uniform(-sz*0.12, sz*0.12)
-        v.co.y += random.uniform(-sy*0.12, sy*0.12)
-        v.co.z += random.uniform(0.0, h*0.15)
-    # ensure rests on floor (min z = 0)
-    minz = min(v.co.z for v in ch.data.vertices)
-    for v in ch.data.vertices:
-        v.co.z -= minz
-    ch.data.update()
-    if ch.data.materials:
-        pass
-    ch.data.materials.append(concrete)
-    bpy.context.view_layer.objects.active = ch
-    ch.select_set(True)
-    bpy.ops.object.shade_smooth()
-    ch.select_set(False)
+    minz = min(v.co.z for v in obj.data.vertices)
+    obj.location = (cx, cy, -minz)
+    obj.data.materials.append(concrete)
+    bpy.context.view_layer.objects.active = obj
+    obj.select_set(True)
+    bpy.ops.object.shade_flat()
+    obj.select_set(False)
 
 # ---------------------------------------------------------------- light plane in rift
-# build quad strip along centerline at z=-0.04
 verts = []
-for (x,y) in cl_pts:
-    yy, w = interp_cl(x)
-    # recompute y from cl (use actual centerline y)
-    # find centerline y for this x
-    yc = None
-    for i in range(len(cl_pts)-1):
-        x0,y0 = cl_pts[i]; x1,y1 = cl_pts[i+1]
-        if x0 <= x <= x1:
-            t = (x-x0)/(x1-x0)
-            yc = y0 + t*(y1-y0)
-            ww = cl_w[i] + t*(cl_w[i+1]-cl_w[i])
-            break
-    if yc is None:
-        yc = cl_pts[-1][1]; ww = cl_w[-1]
-    verts.append((x, yc - ww/2, -0.04))
-    verts.append((x, yc + ww/2, -0.04))
-# faces
+for i,(x,y) in enumerate(cl_main):
+    ux,uy = upper_edge[i]; lx,ly = lower_edge[i]
+    verts.append((lx, ly, -0.04))
+    verts.append((ux, uy, -0.04))
 faces = []
-for i in range(len(cl_pts)-1):
+for i in range(len(cl_main)-1):
     a = i*2; b = i*2+1
     c = (i+1)*2; d = (i+1)*2+1
     faces.append([a, c, d, b])
 make_mesh('rift_light', verts, faces, rift_glow, smooth=True)
 
-# branch light strips
-for branch in (branch1_pts, branch2_pts):
-    verts = []
-    for i in range(len(branch)-1):
-        a = branch[i]; b = branch[i+1]
-        mx = (a[0]+b[0])/2; my=(a[1]+b[1])/2
-        dx=b[0]-a[0]; dy=b[1]-a[1]
-        L=(dx*dx+dy*dy)**0.5
-        nx,ny = -dy/L, dx/L
-        hw = 0.04
-        verts.append((a[0]+nx*hw, a[1]+ny*hw, -0.01))
-        verts.append((a[0]-nx*hw, a[1]-ny*hw, -0.01))
-    # simpler: just add a box per segment
-    for i in range(len(branch)-1):
-        a = branch[i]; b = branch[i+1]
+for branch_pts in (b1_upper, b2_upper):
+    for i in range(len(branch_pts)-1):
+        a = branch_pts[i]; b = branch_pts[i+1]
         dx=b[0]-a[0]; dy=b[1]-a[1]
         L=(dx*dx+dy*dy)**0.5
         ang=math.atan2(dy,dx)
         mx=(a[0]+b[0])/2; my=(a[1]+b[1])/2
-        box(f'branch_light_{i}', L, 0.08, 0.01, loc=(mx,my,-0.005), rot=(0,0,ang), mat=rift_glow, bevel=0.0)
+        bpy.ops.mesh.primitive_cube_add(size=1, location=(mx,my,-0.04))
+        o = bpy.context.active_object; o.name = f'branch_light_{i}'
+        o.scale = (L, 0.08, 0.01)
+        o.rotation_euler = (0,0,ang)
+        bpy.ops.object.transform_apply(location=False, rotation=True, scale=True)
+        o.data.materials.append(rift_glow)
 
-# ---------------------------------------------------------------- camera helper
+# ---------------------------------------------------------------- views
 def render_image(v, cam_loc, target, glow=False):
     if glow:
         set_lights(False)
@@ -542,7 +545,8 @@ def render_image(v, cam_loc, target, glow=False):
     bpy.context.scene.camera = cam_obj
     cam_data.lens = 50
     cam_obj.location = cam_loc
-    cam_obj.rotation_euler = (Vector(target) - Vector(cam_loc)).to_track_quat('-Z', 'Y').to_euler()
+    direction = Vector(target) - Vector(cam_loc)
+    cam_obj.rotation_euler = direction.to_track_quat('-Z', 'Y').to_euler()
     bpy.context.view_layer.update()
     out = os.path.join(PREV, v + '.png')
     bpy.context.scene.render.filepath = out
@@ -554,27 +558,34 @@ def render_image(v, cam_loc, target, glow=False):
     lum = 0.2126*rgb[:,0] + 0.7152*rgb[:,1] + 0.0722*rgb[:,2]
     pct = 100.0 * (lum > 0.98).sum() / len(lum)
     print(f'IMAGE_STATS {v}: mean={lum.mean():.4f} std={lum.std():.4f} min={lum.min():.4f} max={lum.max():.4f} pct_above_0.98={pct:.4f}%')
-    # crack area: pixels brighter than 0.15
-    mask = lum > 0.15
-    if mask.sum() > 0:
-        print(f'CRACK_AREA {v}: mean={lum[mask].mean():.4f} pct_above_0.98={100.0*(lum[mask]>0.98).sum()/mask.sum():.4f}% (n={mask.sum()})')
-    # blue-ish glow pixels (rift light is 0.62,0.66,1.00)
-    bmask = (rgb[:,2] > rgb[:,0] + 0.08) & (rgb[:,2] > 0.15)
-    if bmask.sum() > 0:
-        print(f'GLOW_PIXELS {v}: count={bmask.sum()} ({100.0*bmask.sum()/len(lum):.4f}% of frame)')
-        above = ((lum > 0.98) & bmask).sum()
-        outside = ((lum > 0.98) & (~bmask)).sum()
-        print(f'  above0.98 inside glow={100.0*above/len(lum):.4f}% outside glow={100.0*outside/len(lum):.4f}%')
+    # crack mask: blue-tinted pixels (glow)
+    cmask = (rgb[:,2] > 0.15) & (rgb[:,2] > rgb[:,0] + 0.05)
+    if cmask.sum() > 100:
+        print(f'CRACK_AREA {v}: mean={lum[cmask].mean():.4f} max={lum[cmask].max():.4f} (n={cmask.sum()})')
+    else:
+        thr = np.percentile(lum, 95)
+        cmask = lum >= thr
+        print(f'CRACK_AREA {v}: mean={lum[cmask].mean():.4f} max={lum[cmask].max():.4f} (n={cmask.sum()}) (fallback)')
+    # slab top mask: gray concrete pixels
+    slabmask = (np.abs(rgb[:,0]-rgb[:,1]) < 0.08) & (np.abs(rgb[:,1]-rgb[:,2]) < 0.08) & (lum > 0.15) & (~cmask)
+    if slabmask.sum() > 100:
+        print(f'SLAB_TOP_MEAN {v}: {lum[slabmask].mean():.4f} (n={slabmask.sum()})')
     bpy.data.images.remove(img)
 
 view = None
 if '--view' in sys.argv:
     view = sys.argv[sys.argv.index('--view')+1]
 
+# crack camera: 0.5m from a break, look along gap ~25deg above walls
+_cx, _cy = cl_main[33]
+crack_target = (_cx + 0.1, _cy, -0.08)
+crack_cam = (_cx - 0.45, _cy, 0.24)
+
 _views = [('p1_03_hero', (2.6, -2.6, 2.0), (0.0, 0.0, -0.1), False),
           ('p1_03_top', (0.0, 0.0, 4.2), (0.0, 0.0, -0.1), False),
-          ('p1_03_crack', (-0.5, -0.4, 0.25), (-0.7, 0.0, -0.1), False),
+          ('p1_03_crack', crack_cam, crack_target, False),
           ('p1_03_glow', (1.2, -1.2, 0.8), (0.0, 0.0, -0.1), True)]
+
 if view:
     for vn, vl, vt, gl in _views:
         if vn == view:
@@ -584,41 +595,45 @@ else:
         render_image(vn, vl, vt, glow=gl)
 
 # ---------------------------------------------------------------- prints
-print('OBJECT_LIST:')
+print('OBJECT_LIST_WITH_BBOX:')
 for o in sorted(bpy.context.scene.objects, key=lambda x: x.name):
     if o.type == 'MESH':
-        print(f'  {o.name}')
-mc = len([o for o in bpy.context.scene.objects if o.type=='MESH'])
-print('OBJECT_COUNT:', mc)
+        xs=[];ys=[];zs=[]
+        for vv in o.bound_box:
+            wv = o.matrix_world @ Vector(vv)
+            xs.append(wv.x); ys.append(wv.y); zs.append(wv.z)
+        print(f'  {o.name}: x={min(xs):.3f}..{max(xs):.3f} y={min(ys):.3f}..{max(ys):.3f} z={min(zs):.3f}..{max(zs):.3f}')
 
-def bb(name):
+print('PLATE_TOP_Z:')
+for name in ['slab_tl','slab_tr','slab_bl','slab_br']:
     o = bpy.data.objects.get(name)
-    if not o: return None
-    xs=[];ys=[];zs=[]
-    for vv in o.bound_box:
-        wv = o.matrix_world @ Vector(vv)
-        xs.append(wv.x); ys.append(wv.y); zs.append(wv.z)
-    return (min(xs),max(xs),min(ys),max(ys),min(zs),max(zs))
+    if o:
+        tz = max((v.co.z for v in o.data.vertices), default=0)
+        print(f'  {name}: max_vertex_z={tz:.4f}')
 
-print('DEBRIS_BBOX:')
-for o in sorted(bpy.context.scene.objects, key=lambda x: x.name):
-    if o.name.startswith('debris_'):
-        b = bb(o.name)
-        if b:
-            print(f'  {o.name}: x={b[0]:.4f}..{b[1]:.4f} y={b[2]:.4f}..{b[3]:.4f} z={b[4]:.4f}..{b[5]:.4f}')
+import itertools
+plates = ['slab_tl','slab_tr','slab_bl','slab_br']
+print('PLATE_PAIR_MIN_DIST:')
+for a,b in itertools.combinations(plates,2):
+    oa = bpy.data.objects.get(a); ob = bpy.data.objects.get(b)
+    if not oa or not ob: continue
+    mind = 1e9
+    for va in oa.data.vertices:
+        for vb in ob.data.vertices:
+            wva = oa.matrix_world @ va.co
+            wvb = ob.matrix_world @ vb.co
+            d = (wva-wvb).length
+            if d < mind: mind = d
+    print(f'  {a} <-> {b}: min_dist={mind:.4f} m')
 
-tris = 0
-for o in bpy.context.scene.objects:
-    if o.type == 'MESH':
-        tris += len(o.data.polygons)
+mc = len([o for o in bpy.context.scene.objects if o.type=='MESH'])
+tris = sum(len(o.data.polygons) for o in bpy.context.scene.objects if o.type=='MESH')
 print(f'GLB_MESH_COUNT: {mc}')
 print(f'TRIS {tris}')
 print('DONE')
 
-# restore lights before export
-set_lights(True)
-world.node_tree.nodes['ShaderNodeBackground'].inputs['Strength'].default_value = 0.28
 # ---------------------------------------------------------------- export GLB
+set_lights(True)
 bpy.ops.object.select_all(action='SELECT')
 bpy.ops.export_scene.gltf(filepath=MODEL, export_format='GLB', export_draco_mesh_compression_enable=False, use_selection=True)
 bpy.ops.object.select_all(action='DESELECT')
