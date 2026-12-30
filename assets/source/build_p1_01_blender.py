@@ -684,24 +684,28 @@ for i in range(NLEGS):
     cyl(f'castor_{i}_axle_cap_r', 0.007, 0.003, loc=(x + 0.023*axdir[0], y + 0.023*axdir[1], 0.0375), rot=_cap_rot, mat=dark_steel, seg=32, bevel=0.0)
     print(f'AXLE_{i}: extent=({ax0[0]:.4f},{ax0[1]:.4f},{ax0[2]:.4f}) to ({ax1[0]:.4f},{ax1[1]:.4f},{ax1[2]:.4f}) cap_radius=0.0070 m cap_thickness=0.0030 m', flush=True)
 
-    # Fork: plain U bracket built from boxes
+    # Fork: U bracket + foot bar + axle lug, all joined per side
     _perp = Vector((-axdir[1], axdir[0], 0))
     _ang_perp = math.atan2(_perp[1], _perp[0])
     for sgn in (-1, 1):
-        arm_y = sgn * 0.0175  # +/-17.5 mm along axdir
+        arm_y = sgn * 0.0175
         # side arm plate: 22mm radial x 8mm along axle x 58mm tall, centred radial 36mm, z 0.0375..0.0955
         _arm_loc = (x + arm_y*axdir[0] + 0.036*_perp[0],
                     y + arm_y*axdir[1] + 0.036*_perp[1],
                     (0.0375+0.0955)/2)
-        _arm = box(f'castor_{i}_fork_{sgn}', 0.022, 0.008, 0.058, loc=_arm_loc, rot=(0, 0, _ang_perp), mat=dark_steel, bevel=0.002)
-        # bottom lug: disc r11 x 8mm deep at axle, with 4mm axle hole
+        _arm = box(f'castor_{i}_arm_{sgn}', 0.022, 0.008, 0.058, loc=_arm_loc, rot=(0,0,_ang_perp), mat=dark_steel, bevel=0.002)
+        # foot bar: 25mm radial (0..25) x 22mm tall (z 0.0265..0.0485) x 8mm along axle
+        _foot_loc = (x + arm_y*axdir[0] + 0.0125*_perp[0],
+                    y + arm_y*axdir[1] + 0.0125*_perp[1],
+                    (0.0265+0.0485)/2)
+        _foot = box(f'castor_{i}_foot_{sgn}', 0.025, 0.008, 0.022, loc=_foot_loc, rot=(0,0,_ang_perp), mat=dark_steel, bevel=0.002)
+        # axle lug: disc r12 x 8mm deep at axle, 4.5mm hole
         _lug_loc = (x + arm_y*axdir[0], y + arm_y*axdir[1], 0.0375)
-        _lug = cyl(f'castor_{i}_lug_{sgn}', 0.011, 0.008, loc=_lug_loc, rot=Vector(axdir).to_track_quat('Z','Y').to_euler(), mat=dark_steel, bevel=0.002, seg=48)
-        # axle hole through lug
+        _lug = cyl(f'castor_{i}_lug_{sgn}', 0.012, 0.008, loc=_lug_loc, rot=Vector(axdir).to_track_quat('Z','Y').to_euler(), mat=dark_steel, bevel=0.002, seg=48)
         bpy.ops.object.select_all(action='DESELECT')
         _lug.select_set(True)
         bpy.context.view_layer.objects.active = _lug
-        bpy.ops.mesh.primitive_cylinder_add(radius=0.004, depth=0.010, location=_lug_loc)
+        bpy.ops.mesh.primitive_cylinder_add(radius=0.0045, depth=0.010, location=_lug_loc)
         _hole = bpy.context.active_object
         _hole.rotation_euler = Vector(axdir).to_track_quat('Z','Y').to_euler()
         bpy.ops.object.transform_apply(location=False, rotation=True, scale=False)
@@ -709,22 +713,25 @@ for i in range(NLEGS):
         bpy.context.view_layer.objects.active = _lug
         bpy.ops.object.modifier_apply(modifier=_mod.name)
         bpy.data.objects.remove(_hole)
-        # join arm + lug into one object
+        # join arm + foot + lug into one mesh
         bpy.ops.object.select_all(action='DESELECT')
         _arm.select_set(True)
+        _foot.select_set(True)
         _lug.select_set(True)
         bpy.context.view_layer.objects.active = _arm
         bpy.ops.object.join()
         _joined = bpy.context.active_object
         _joined.name = f'castor_{i}_fork_{sgn}'
         _ysw = [(_joined.matrix_world @ v.co).y for v in _joined.data.vertices]
-        print(f'FORK_ARM_{i}_{sgn}: Y_range=({min(_ysw)*1000:.1f}..{max(_ysw)*1000:.1f}) mm nverts={len(_joined.data.vertices)}', flush=True)
-    # top bridge: plate across wheel, y=-21.5..+21.5, 8mm thick, radial 25..47, z 0.0955..0.1035
+        print(f'FORK_ARM_{i}_{sgn}: Y_range=({min(_ysw)*1000:.1f}..{max(_ysw)*1000:.1f}) mm nverts={len(_joined.data.vertices)} nmeshes=1', flush=True)
+        _cap_inner = sgn*(0.023-0.0015)
+        _lug_outer = sgn*(0.0175+0.004)
+        print(f'CAP_LUG_GAP_{i}_{sgn}: {abs(_cap_inner-_lug_outer)*1000:.2f} mm', flush=True)
+    # top bridge
     _bridge_loc = (x, y, (0.0955+0.1035)/2)
-    _bridge = box(f'castor_{i}_bridge', 0.022, 0.043, 0.008, loc=_bridge_loc, rot=(0, 0, _ang_perp), mat=dark_steel, bevel=0.002)
-    # shift bridge along _perp to radial centre 36
+    _bridge = box(f'castor_{i}_bridge', 0.022, 0.043, 0.008, loc=_bridge_loc, rot=(0,0,_ang_perp), mat=dark_steel, bevel=0.002)
     _bridge.location = (x + 0.036*_perp[0], y + 0.036*_perp[1], (0.0955+0.1035)/2)
-    print(f'BRIDGE_{i}: radial 25..47 mm, y -21.5..21.5 mm', flush=True)
+    print(f'BRIDGE_{i}: radial 25..47 mm', flush=True)
 
 cyl('hub', 0.055, 0.035, loc=(0,0,0.0975), mat=matte_black, seg=48)
 cyl('hub_cap', 0.050, 0.010, loc=(0,0,0.115), mat=matte_black, seg=48)
@@ -1723,7 +1730,7 @@ for _o in sorted(bpy.context.scene.objects, key=lambda o: o.name):
 if view:
     render_view(view)
 else:
-    for v in ['castor_close','castor_side','castor_front']:
+    for v in ['castor_close','castor_front']:
         render_view(v)
 
 # Floaters check
