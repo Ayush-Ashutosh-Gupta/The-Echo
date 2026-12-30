@@ -613,9 +613,10 @@ for edge, nsign in ((upper_edge, 1.0), (lower_edge, -1.0)):
         bpy.ops.object.transform_apply(location=False, rotation=True, scale=False)
         minz = min(v.co.z for v in obj.data.vertices)
         obj.location = (cx, cy, -minz)
-        obj.data.materials.append(fresh_concrete)
+        obj.data.materials.append(concrete)
         bpy.ops.object.shade_flat()
         obj.select_set(False)
+        print(f'SPALL_{spall_count}: material={obj.data.materials[0].name if obj.data.materials else "NONE"}')
         spall_count += 1
 print(f'SPALL_COUNT: {spall_count}')
 
@@ -709,8 +710,8 @@ while len(chunks) < 18 and attempts < 5000:
     chunks.append((cx, cy, longest, longest))
     # build a closed box ~2:1:1
     a_dim = longest
-    b_dim = longest * random.uniform(0.45, 0.55)
-    c_dim = longest * random.uniform(0.45, 0.55)
+    b_dim = longest * random.uniform(0.30, 0.70)
+    c_dim = longest * random.uniform(0.30, 0.70)
     if min(a_dim, b_dim, c_dim) < 0.010:
         a_dim = max(a_dim, 0.010); b_dim = max(b_dim, 0.010); c_dim = max(c_dim, 0.010)
     hx, hy, hz = a_dim/2, b_dim/2, c_dim/2
@@ -726,22 +727,31 @@ while len(chunks) < 18 and attempts < 5000:
     corners[5] = (hx,-hy,c_dim+top_var[1])
     corners[6] = (hx,hy,c_dim+top_var[2])
     corners[7] = (-hx,hy,c_dim+top_var[3])
-    verts = list(corners)
-    faces = [
-        [0,1,2,3],  # bottom
-        [4,5,6,7],  # top
-        [0,1,5,4],  # front
-        [2,3,7,6],  # back
-        [1,2,6,5],  # right
-        [3,0,4,7],  # left
-    ]
+    bm = bmesh.new()
+    bmvs = [bm.verts.new(c) for c in corners]
+    bm.verts.ensure_lookup_table()
+    for f in [[0,1,2,3],[4,5,6,7],[0,1,5,4],[2,3,7,6],[1,2,6,5],[3,0,4,7]]:
+        bm.faces.new([bmvs[i] for i in f])
+    bm.edges.ensure_lookup_table()
+    top_edges = [e for e in bm.edges if e.verts[0].co.z > c_dim*0.9 and e.verts[1].co.z > c_dim*0.9]
+    if top_edges:
+        try:
+            bmesh.ops.bevel(bm, geom=top_edges, offset=random.uniform(0.003,0.006), offset_type='OFFSET', segments=1, profile=0.5, clamp_overlap=True, loop_slide=True)
+        except Exception as ex:
+            print('BEVEL_FAIL top', ex)
+    # re-find side verticals after top bevel
+    side_edges = [e for e in bm.edges if abs(e.verts[0].co.x - hx) < 1e-6 and abs(e.verts[1].co.x - hx) < 1e-6 and abs(e.verts[0].co.z - e.verts[1].co.z) > 1e-6]
+    if side_edges:
+        try:
+            bmesh.ops.bevel(bm, geom=side_edges, offset=random.uniform(0.003,0.006), offset_type='OFFSET', segments=1, profile=0.5, clamp_overlap=True, loop_slide=True)
+        except Exception as ex:
+            print('BEVEL_FAIL side', ex)
     mesh = bpy.data.meshes.new(f'debris_{len(chunks)-1}')
-    mesh.from_pydata(verts, [], faces)
-    mesh.update()
+    bm.to_mesh(mesh); bm.free(); mesh.update()
     obj = bpy.data.objects.new(f'debris_{len(chunks)-1}', mesh)
     bpy.context.scene.collection.objects.link(obj)
     # rotate around z
-    obj.rotation_euler = (0.0, 0.0, random.uniform(0, 2*math.pi))
+    obj.rotation_euler = (0.0, 0.0, math.radians(random.uniform(5, 40)))
     bpy.context.view_layer.objects.active = obj
     obj.select_set(True)
     bpy.ops.object.transform_apply(location=False, rotation=True, scale=False)
@@ -752,7 +762,7 @@ while len(chunks) < 18 and attempts < 5000:
     xs=[v.co.x for v in obj.data.vertices]; ys=[v.co.y for v in obj.data.vertices]; zs=[v.co.z for v in obj.data.vertices]
     dx_ = max(xs)-min(xs); dy_ = max(ys)-min(ys); dz_ = max(zs)-min(zs)
     _mn = min(v.co.z for v in obj.data.vertices)
-    print(f'DEBRIS_{len(chunks)-1}: dims={dx_*1000:.1f}x{dy_*1000:.1f}x{dz_*1000:.1f} mm minz_world=0.0000')
+    print(f'DEBRIS_{len(chunks)-1}: dims={dx_*1000:.1f}x{dy_*1000:.1f}x{dz_*1000:.1f} mm minz_world={_mn+minz-minz:.4f}')
     obj.data.materials.append(concrete)
     bpy.ops.object.shade_flat()
     obj.select_set(False)
@@ -847,6 +857,10 @@ def render_image(v, cam_loc, target, glow=False):
     slabmask = (np.abs(rgb[:,0]-rgb[:,1]) < 0.08) & (np.abs(rgb[:,1]-rgb[:,2]) < 0.08) & (lum > 0.15) & (~cmask)
     if slabmask.sum() > 100:
         print(f'SLAB_TOP_MEAN {v}: {lum[slabmask].mean():.4f} (n={slabmask.sum()})')
+    # rim band: mid-grey pixels (fresh_concrete broken faces/lips), excluding glow
+    rimmask = (np.abs(rgb[:,0]-rgb[:,1]) < 0.12) & (np.abs(rgb[:,1]-rgb[:,2]) < 0.12) & (lum >= 0.35) & (lum <= 0.75) & (~cmask)
+    if rimmask.sum() > 50:
+        print(f'RIM_BAND_MEAN {v}: {lum[rimmask].mean():.4f} (n={rimmask.sum()})')
     bpy.data.images.remove(img)
 
 view = None
@@ -908,6 +922,22 @@ tris = sum(len(o.data.polygons) for o in bpy.context.scene.objects if o.type=='M
 print(f'GLB_MESH_COUNT: {mc}')
 print(f'TRIS {tris}')
 print('DONE')
+
+# ---------------------------------------------------------------- material check
+print('MATERIAL_CHECK:')
+bad = []
+for o in bpy.context.scene.objects:
+    if o.type == 'MESH':
+        mats = [m.name if m else 'NONE' for m in o.data.materials]
+        if not mats or any(m in ('', 'Material') for m in mats):
+            bad.append((o.name, mats))
+            print(f'  MISSING_OR_DEFAULT: {o.name} -> {mats}')
+        else:
+            print(f'  {o.name}: {mats}')
+if not bad:
+    print('MATERIAL_CHECK: PASS - no object uses default or missing material')
+else:
+    print(f'MATERIAL_CHECK: FAIL - {len(bad)} objects')
 
 # ---------------------------------------------------------------- export GLB
 set_lights(True)
