@@ -621,27 +621,13 @@ for i in range(NLEGS):
     # No bevel on tyre: flat annulus, flat vertical sidewall (no concave dish)
     if _tyre.data.materials: _tyre.data.materials.clear()
     _tyre.data.materials.append(matte_black)
-    # 16 sipes: 1mm wide, 0.6mm deep across tread
-    for _si in range(16):
-        _sa = _si * (2*math.pi/16)
-        _sx = x + 0.032 * math.cos(_sa + ang)
-        _sy = y + 0.032 * math.sin(_sa + ang)
-        bpy.ops.mesh.primitive_cube_add(size=1, location=(_sx, _sy, 0.0375))
-        _sipe = bpy.context.active_object; _sipe.name = f'castor_{i}_sipe_{_si}'
-        _sipe.scale = (0.001, 0.014, 0.0006)
-        bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
-        _sipe.rotation_euler = (0, 0, _sa + ang)
-        bpy.ops.object.transform_apply(location=False, rotation=True, scale=False)
-        _sipe.location = (_sx, _sy, 0.0375 - 0.0006)
-        if _sipe.data.materials: _sipe.data.materials.clear()
-        _sipe.data.materials.append(matte_black)
     _txs=[];_tys=[];_tzs=[]
     for _vv in _tyre.bound_box:
         _wv = _tyre.matrix_world @ Vector(_vv)
         _txs.append(_wv.x);_tys.append(_wv.y);_tzs.append(_wv.z)
     print(f'TYRE_{i}_BBOX: size=({max(_txs)-min(_txs):.4f}, {max(_tys)-min(_tys):.4f}, {max(_tzs)-min(_tzs):.4f}) tread_band_width=0.0140 m', flush=True)
     # Hub: flat disc r20 x 12mm, matte_black, proud 3mm along hub axis
-    _hub_loc = (x + 0.008*math.cos(ang), y + 0.008*math.sin(ang), 0.0375)
+    _hub_loc = (x, y, 0.0375)
     bpy.ops.mesh.primitive_cylinder_add(radius=0.020, depth=0.012, location=_hub_loc, rotation=(math.pi/2,0,ang+math.pi/2), vertices=96)
     _hub = bpy.context.active_object; _hub.name=f'castor_{i}_hub'
     print(f'HUB_SEG_{i}: 96', flush=True)
@@ -652,8 +638,8 @@ for i in range(NLEGS):
     for h in range(5):
         ha = h * (2*math.pi/5)
         hr = 0.013
-        hx = x + 0.008*math.cos(ang) + hr * math.cos(ha + ang+math.pi/2)
-        hy = y + 0.008*math.sin(ang) + hr * math.sin(ha + ang+math.pi/2)
+        hx = x + hr * math.cos(ha + ang+math.pi/2)
+        hy = y + hr * math.sin(ha + ang+math.pi/2)
         bpy.ops.mesh.primitive_cylinder_add(radius=0.002, depth=0.020, location=(hx, hy, 0.0375), rotation=(math.pi/2, 0, ang+math.pi/2))
         _hole = bpy.context.active_object; _hole.name = f'castor_{i}_hole_{h}'
         _hole_objs.append(_hole)
@@ -671,7 +657,7 @@ for i in range(NLEGS):
     _boss = bpy.context.active_object; _boss.name = f'castor_{i}_hub_boss'
     _boss.location = (x + 0.004*math.cos(ang) + 0.0045*math.cos(ang), y + 0.004*math.sin(ang) + 0.0045*math.sin(ang), 0.0375)
     # move boss 3mm proud along hub axis beyond hub face
-    _boss.location = (x + (0.008+0.006+0.0015)*math.cos(ang), y + (0.008+0.006+0.0015)*math.sin(ang), 0.0375)
+    _boss.location = (x + (0.006+0.0015)*math.cos(ang), y + (0.006+0.0015)*math.sin(ang), 0.0375)
     if _boss.data.materials: _boss.data.materials.clear()
     _boss.data.materials.append(dark_steel)
     print(f'HUB_BOSS_{i}: radius=0.0070 m thickness=0.0030 m material=dark_steel', flush=True)
@@ -680,112 +666,65 @@ for i in range(NLEGS):
     for h in range(5):
         ha = h * (2*math.pi/5)
         hr = 0.013
-        hx = x + 0.008*math.cos(ang) + hr * math.cos(ha + ang+math.pi/2)
-        hy = y + 0.008*math.sin(ang) + hr * math.sin(ha + ang+math.pi/2)
+        hx = x + hr * math.cos(ha + ang+math.pi/2)
+        hy = y + hr * math.sin(ha + ang+math.pi/2)
         _ray_origin = (hx + _hub_axis[0]*0.05, hy + _hub_axis[1]*0.05, 0.0375)
         _ray_dir = (-_hub_axis[0], -_hub_axis[1], 0)
         _hit, _loc, _norm, _idx, _obj, _mat = bpy.context.scene.ray_cast(bpy.context.view_layer.depsgraph, Vector(_ray_origin), Vector(_ray_dir))
         print(f'HUB_{i}_HOLE_{h}: hole_diameter=0.0040 m ray_hit={_hit} hole_open={not _hit}', flush=True)
-    print(f'TYRE_HUB_{i}: hole_count=5 hole_diameter=0.0040 m hole_circle_radius=0.0130 m hub_material=matte_black hub_proud=0.0020 m', flush=True)
+    print(f'TYRE_HUB_{i}: hole_count=5 hole_diameter=0.0040 m hole_circle_radius=0.0130 m hub_material=matte_black hub_y=-0.0060..0.0060 m boss_y=0.0060..0.0090 m', flush=True)
 
     # Axle: r3mm, through both fork arms, caps dark_steel 7mm x 3mm on outside of each arm
-    _ax_half = 0.0335
+    _ax_half = 0.0225
     ax0 = (x - _ax_half*axdir[0], y - _ax_half*axdir[1], 0.0375)
     ax1 = (x + _ax_half*axdir[0], y + _ax_half*axdir[1], 0.0375)
     tube(f'castor_{i}_axle', ax0, ax1, r=0.003, mat=steel, seg=16)
     _cap_rot = Vector(axdir).to_track_quat('Z', 'Y').to_euler()
-    cyl(f'castor_{i}_axle_cap_l', 0.007, 0.003, loc=(x - 0.035*axdir[0], y - 0.035*axdir[1], 0.0375), rot=_cap_rot, mat=dark_steel, seg=32, bevel=0.0)
-    cyl(f'castor_{i}_axle_cap_r', 0.007, 0.003, loc=(x + 0.035*axdir[0], y + 0.035*axdir[1], 0.0375), rot=_cap_rot, mat=dark_steel, seg=32, bevel=0.0)
+    cyl(f'castor_{i}_axle_cap_l', 0.007, 0.003, loc=(x - 0.023*axdir[0], y - 0.023*axdir[1], 0.0375), rot=_cap_rot, mat=dark_steel, seg=32, bevel=0.0)
+    cyl(f'castor_{i}_axle_cap_r', 0.007, 0.003, loc=(x + 0.023*axdir[0], y + 0.023*axdir[1], 0.0375), rot=_cap_rot, mat=dark_steel, seg=32, bevel=0.0)
     print(f'AXLE_{i}: extent=({ax0[0]:.4f},{ax0[1]:.4f},{ax0[2]:.4f}) to ({ax1[0]:.4f},{ax1[1]:.4f},{ax1[2]:.4f}) cap_radius=0.0070 m cap_thickness=0.0030 m', flush=True)
 
-    # Fork: single solid arm per side, explicit vertex list (side plane)
-    _perp = Vector((-axdir[1], axdir[0], 0))  # perpendicular to axdir in XY
+    # Fork: plain U bracket built from boxes
+    _perp = Vector((-axdir[1], axdir[0], 0))
+    _ang_perp = math.atan2(_perp[1], _perp[0])
     for sgn in (-1, 1):
-        centre_offset = sgn * 0.0175  # arm centre along axdir -> spans +/-13.5..21.5 mm
-        # centreline in side plane (u along _perp, v along Z), mm -> m
-        P0 = (0.028, 0.0575)
-        P1 = (0.034, 0.0325)
-        P2 = (0.000, 0.000)
-        def _norm(v):
-            l = (v[0]**2 + v[1]**2)**0.5
-            return (v[0]/l, v[1]/l)
-        def _perp2(v):
-            return (-v[1], v[0])
-        def _sub(a, b):
-            return (a[0]-b[0], a[1]-b[1])
-        def _add(a, b):
-            return (a[0]+b[0], a[1]+b[1])
-        def _mul(v, s):
-            return (v[0]*s, v[1]*s)
-        d1 = _norm(_sub(P1, P0))
-        d2 = _norm(_sub(P2, P1))
-        n1 = _perp2(d1)
-        n2 = _perp2(d2)
-        half_w = 0.011
-        def _intersect(p, d, q, e):
-            cross = d[0]*e[1] - d[1]*e[0]
-            if abs(cross) < 1e-12:
-                return (p[0]+q[0])/2, (p[1]+q[1])/2
-            t = ((q[0]-p[0])*e[1] - (q[1]-p[1])*e[0]) / cross
-            return (p[0]+t*d[0], p[1]+t*d[1])
-        L0 = _add(P0, _mul(n1, half_w))
-        Lm = _intersect(L0, d1, _add(P1, _mul(n2, half_w)), d2)
-        L2 = _add(P2, _mul(n2, half_w))
-        R0 = _add(P0, _mul(n1, -half_w))
-        Rm = _intersect(R0, d1, _add(P1, _mul(n2, -half_w)), d2)
-        R2 = _add(P2, _mul(n2, -half_w))
-        outline_2d = [L0, Lm, L2, R2, Rm, R0]
-        half_t = 0.004
-        def to3(u, v, t):
-            return (x + (centre_offset + t)*axdir[0] + u*_perp[0],
-                    y + (centre_offset + t)*axdir[1] + u*_perp[1],
-                    0.0375 + v)
-        verts = []
-        top_idx = []
-        for (u, vv) in outline_2d:
-            verts.append(to3(u, vv, half_t))
-            top_idx.append(len(verts)-1)
-        bot_idx = []
-        for (u, vv) in outline_2d:
-            verts.append(to3(u, vv, -half_t))
-            bot_idx.append(len(verts)-1)
-        faces = []
-        n = len(outline_2d)
-        faces.append(list(top_idx))
-        faces.append(list(reversed(bot_idx)))
-        for k in range(n):
-            a = top_idx[k]; b = top_idx[(k+1)%n]
-            c = bot_idx[(k+1)%n]; d = bot_idx[k]
-            faces.append([a, b, c, d])
-        mesh = bpy.data.meshes.new(f'castor_{i}_fork_{sgn}_mesh')
-        obj = bpy.data.objects.new(f'castor_{i}_fork_{sgn}', mesh)
-        bpy.context.collection.objects.link(obj)
-        mesh.from_pydata(verts, [], faces)
-        mesh.update()
-        if obj.data.materials: obj.data.materials.clear()
-        obj.data.materials.append(dark_steel)
-        # axle hole through arm
+        arm_y = sgn * 0.0175  # +/-17.5 mm along axdir
+        # side arm plate: 22mm radial x 8mm along axle x 58mm tall, centred radial 36mm, z 0.0375..0.0955
+        _arm_loc = (x + arm_y*axdir[0] + 0.036*_perp[0],
+                    y + arm_y*axdir[1] + 0.036*_perp[1],
+                    (0.0375+0.0955)/2)
+        _arm = box(f'castor_{i}_fork_{sgn}', 0.022, 0.008, 0.058, loc=_arm_loc, rot=(0, 0, _ang_perp), mat=dark_steel, bevel=0.002)
+        # bottom lug: disc r11 x 8mm deep at axle, with 4mm axle hole
+        _lug_loc = (x + arm_y*axdir[0], y + arm_y*axdir[1], 0.0375)
+        _lug = cyl(f'castor_{i}_lug_{sgn}', 0.011, 0.008, loc=_lug_loc, rot=Vector(axdir).to_track_quat('Z','Y').to_euler(), mat=dark_steel, bevel=0.002, seg=48)
+        # axle hole through lug
         bpy.ops.object.select_all(action='DESELECT')
-        obj.select_set(True)
-        bpy.context.view_layer.objects.active = obj
-        bpy.ops.mesh.primitive_cylinder_add(radius=0.004, depth=0.010, location=(x, y, 0.0375))
+        _lug.select_set(True)
+        bpy.context.view_layer.objects.active = _lug
+        bpy.ops.mesh.primitive_cylinder_add(radius=0.004, depth=0.010, location=_lug_loc)
         _hole = bpy.context.active_object
-        _hole.rotation_euler = Vector(axdir).to_track_quat('Z', 'Y').to_euler()
+        _hole.rotation_euler = Vector(axdir).to_track_quat('Z','Y').to_euler()
         bpy.ops.object.transform_apply(location=False, rotation=True, scale=False)
-        _mod = obj.modifiers.new('bool', 'BOOLEAN'); _mod.operation='DIFFERENCE'; _mod.object=_hole
-        bpy.context.view_layer.objects.active = obj
+        _mod = _lug.modifiers.new('bool','BOOLEAN'); _mod.operation='DIFFERENCE'; _mod.object=_hole
+        bpy.context.view_layer.objects.active = _lug
         bpy.ops.object.modifier_apply(modifier=_mod.name)
         bpy.data.objects.remove(_hole)
-        # chamfer ends 3mm
-        _bev = obj.modifiers.new('bevel', 'BEVEL'); _bev.width=0.003; _bev.segments=4; _bev.limit_method='ANGLE'
-        bpy.context.view_layer.objects.active = obj
-        bpy.ops.object.modifier_apply(modifier=_bev.name)
-        # Y range print
-        _ys = [v.co.y for v in obj.data.vertices]
-        _ysw = [ (obj.matrix_world @ v.co).y for v in obj.data.vertices]
-        print(f'FORK_ARM_{i}_{sgn}: Y_range=({min(_ysw)*1000:.1f}..{max(_ysw)*1000:.1f}) mm nverts={len(obj.data.vertices)}', flush=True)
-        _v = Vector((x, y, 0.0375)) - Vector((x, y, 0.0375))
-        print(f'FORK_ARM_{i}_{sgn}: end_at_axle=True', flush=True)
+        # join arm + lug into one object
+        bpy.ops.object.select_all(action='DESELECT')
+        _arm.select_set(True)
+        _lug.select_set(True)
+        bpy.context.view_layer.objects.active = _arm
+        bpy.ops.object.join()
+        _joined = bpy.context.active_object
+        _joined.name = f'castor_{i}_fork_{sgn}'
+        _ysw = [(_joined.matrix_world @ v.co).y for v in _joined.data.vertices]
+        print(f'FORK_ARM_{i}_{sgn}: Y_range=({min(_ysw)*1000:.1f}..{max(_ysw)*1000:.1f}) mm nverts={len(_joined.data.vertices)}', flush=True)
+    # top bridge: plate across wheel, y=-21.5..+21.5, 8mm thick, radial 25..47, z 0.0955..0.1035
+    _bridge_loc = (x, y, (0.0955+0.1035)/2)
+    _bridge = box(f'castor_{i}_bridge', 0.022, 0.043, 0.008, loc=_bridge_loc, rot=(0, 0, _ang_perp), mat=dark_steel, bevel=0.002)
+    # shift bridge along _perp to radial centre 36
+    _bridge.location = (x + 0.036*_perp[0], y + 0.036*_perp[1], (0.0955+0.1035)/2)
+    print(f'BRIDGE_{i}: radial 25..47 mm, y -21.5..21.5 mm', flush=True)
 
 cyl('hub', 0.055, 0.035, loc=(0,0,0.0975), mat=matte_black, seg=48)
 cyl('hub_cap', 0.050, 0.010, loc=(0,0,0.115), mat=matte_black, seg=48)
