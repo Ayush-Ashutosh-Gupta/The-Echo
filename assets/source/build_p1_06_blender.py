@@ -131,7 +131,7 @@ painted_steel = make_mat('painted_steel', 0.13, 0.35, metallic=0.60, base_color=
 dark_steel = make_mat('dark_steel', 0.045, 0.45, metallic=0.45, base_color=(0.045,0.045,0.05))
 weld_steel = make_mat('weld_steel', 0.20, 0.50, metallic=0.25, base_color=(0.20,0.20,0.20))
 glass_mesh = make_mat('glass_mesh', 0.55, 0.15, metallic=0.0, alpha=0.45, transmission=0.55, base_color=(0.55,0.62,0.58))
-rust = make_mat('rust', 0.16, 0.85, metallic=0.10, base_color=(0.16,0.06,0.03))
+rust = make_mat('rust', 0.045, 0.95, metallic=0.0, base_color=(0.045,0.022,0.014))
 lamp_glow = make_mat('lamp_glow', 0.85, 0.30, emission=(0.85,0.86,0.80), estrength=3.0, base_color=(0.85,0.86,0.80))
 
 print('MATERIAL_LIST:', [m.name for m in bpy.data.materials])
@@ -268,15 +268,15 @@ box('drain_rim', (0.76, 0.76, 0.03), (3.0, 0.0, -0.015), dark_steel)
 random.seed(9)
 for i in range(12):
     ang = (i/24.0)*2*math.pi + random.uniform(-0.15,0.15)
-    length = random.uniform(0.4, 1.6)
-    width = random.uniform(0.025, 0.06)
-    x = 3.0 - (length/2)*math.cos(ang)
-    y = 0.0 - (length/2)*math.sin(ang)
-    box(f'rust_run_{i}', (length, width, 0.004), (x, y, 0.003), rust, rot=(0,0,ang))
+    length = random.uniform(0.25, 0.90)
+    width = random.uniform(0.015, 0.035)
+    x = 3.0 + (0.38 + length/2)*math.cos(ang)
+    y = 0.0 + (0.38 + length/2)*math.sin(ang)
+    box(f'rust_run_{i}', (length, width, 0.002), (x, y, 0.0015), rust, rot=(0,0,ang))
 # extra streaks from door threshold
 for i in range(10):
     x = 2.5 + i*0.1
-    box(f'threshold_rust_{i}', (0.08, 0.35, 0.004), (x, -1.25, 0.002), rust, rot=(0,0,random.uniform(-0.2,0.2)))
+    box(f'threshold_rust_{i}', (0.06, 0.28, 0.002), (x, -1.25, 0.0015), rust, rot=(0,0,random.uniform(-0.2,0.2)))
 # wall streaks as 6 mm plates
 for i in range(8):
     box(f'wall_rust_{i}', (0.006, 0.4, 0.15), (0.6+i*0.7, -1.497, 0.8), rust)
@@ -297,6 +297,8 @@ for i,(cx,cy,cz,sx,sz) in enumerate(panels):
         box(f'panel_bolt_{i}_{dx:.2f}_{dz:.2f}', (0.03,0.03,0.03), (cx+dx, cy-0.02, cz+dz), dark_steel)
 # extra panels for tri budget
 for i in range(6):
+    if i == 1:
+        continue
     x = 0.8 + i*0.9
     box(f'extra_panel_{i}', (0.7, 0.04, 1.0), (x, -1.48, 0.8), painted_steel)
     for (dx,dz) in ((-0.28,-0.4),(0.28,-0.4),(-0.28,0.4),(0.28,0.4)):
@@ -370,7 +372,7 @@ _views = [
     ('p1_06_doors', (3.0, 0.70, 1.35), (3.0, -1.42, 1.10), 28, True, 54.0),
     ('p1_06_window', (4.5, 0.30, 1.55), (4.5, 1.44, 1.45), 24, True, 36.0),
     ('p1_06_floor', (2.30, -1.05, 2.70), (3.20, 0.10, 0.00), 22, False, 36.0),
-    ('p1_06_detail', (1.6, -0.60, 1.20), (1.6, -1.46, 1.00), 35, True, 36.0),
+    ('p1_06_detail', (1.6, -0.75, 1.00), (1.6, -1.40, 1.00), 50, True, 36.0),
 ]
 
 # camera inside/outside mesh check

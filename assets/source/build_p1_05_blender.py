@@ -223,26 +223,20 @@ for i in range(8):
 box('locker_interior_3', (0.36, 0.46, 1.7), (4.4+3*0.4, 0.95, 1.0), dark_steel)
 
 # ---------------------------------------------------------------- maintenance hatch on -Y wall
-hx = 6.0
-hy = -1.2
-# recessed frame proud 0.040
-box('hatch_frame', (0.68, 0.04, 0.98), (hx, hy + 0.04, 1.1), steel)
-# leaf sunk 0.015
-box('hatch_leaf', (0.60, 0.01, 0.90), (hx, hy - 0.015, 1.1), painted_steel)
-# hinges left
+# hatch proud of inner face (y between -1.20 and -1.10)
+box('hatch_frame', (0.68, 0.04, 0.98), (6.0, -1.18, 1.10), steel)
+box('hatch_leaf', (0.60, 0.01, 0.90), (6.0, -1.153, 1.10), painted_steel)
 for h in range(2):
     z = 0.75 + h*0.7
-    box(f'hatch_hinge_{h}', (0.04, 0.04, 0.12), (hx-0.28, hy-0.02, z), dark_steel)
-# bolts
+    box(f'hatch_hinge_{h}', (0.04, 0.04, 0.12), (5.72, -1.15, z), dark_steel)
 for b in range(4):
     if b < 2:
-        x = hx - 0.22
+        x = 5.78
     else:
-        x = hx + 0.22
+        x = 6.22
     z = 0.75 + (b%2)*0.7
-    box(f'hatch_bolt_{b}', (0.03, 0.03, 0.03), (x, hy-0.02, z), dark_steel)
-# pressed centre rib
-box('hatch_rib', (0.5, 0.02, 0.04), (hx, hy-0.02, 1.1), dark_steel)
+    box(f'hatch_bolt_{b}', (0.03, 0.03, 0.03), (x, -1.14, z), dark_steel)
+box('hatch_rib', (0.5, 0.02, 0.04), (6.0, -1.14, 1.10), dark_steel)
 
 # ---------------------------------------------------------------- conduits on -Y wall
 for dia, z in ((0.06, 2.3), (0.036, 2.2)):
@@ -318,7 +312,7 @@ def render_image(v, cam_loc, target, lens=50, dim=False):
 _views = [
     ('p1_05_hero', (0.5, 0.0, 1.65), (6.0, 0.0, 1.4), 24, False),
     ('p1_05_lockers', (4.5, -0.5, 1.6), (6.0, 0.95, 1.0), 35, True),
-    ('p1_05_hatch', (6.0, 0.0, 0.55), (6.0, -1.2, 1.05), 50, False),
+    ('p1_05_hatch', (5.35, 0.20, 1.35), (6.0, -1.17, 1.10), 45, False),
     ('p1_05_floor', (6.0, 0.0, 2.5), (6.0, 0.0, 0.0), 24, False),
     ('p1_05_scratches', (11.0, -0.5, 1.3), (12.0, 0.0, 1.3), 50, False),
 ]
