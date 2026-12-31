@@ -103,6 +103,8 @@ dark_steel = make_mat('dark_steel', 0.10, 0.10, metallic=0.45)
 steel = make_mat('steel', 0.42, 0.42, metallic=0.38)
 rust = make_mat('rust', 0.12, 0.12, metallic=0.75, base_color=(0.32,0.14,0.06))
 lamp_glow = make_mat('lamp_glow', 0.95, 0.30, emission=(0.95,0.92,0.82), estrength=1.2, base_color=(0.95,0.92,0.82))
+concrete_dark = make_mat('concrete_dark', 0.12, 0.90, metallic=0.0)
+concrete_chip = make_mat('concrete_chip', 0.45, 0.80, metallic=0.0)
 
 print('MATERIAL_LIST:', [m.name for m in bpy.data.materials])
 
@@ -121,6 +123,8 @@ add_light('key', 'AREA', (6.0, 0.0, 6.0), 400, (1,1,1), size=8.0)
 add_light('fill', 'AREA', (6.0, -2.5, 1.5), 150, (1,1,1), size=4.0)
 add_light('rim', 'AREA', (6.0, 2.0, 1.5), 250, (1,1,1), size=4.0)
 add_light('dimfill', 'AREA', (6.0, 0.0, 2.0), 0, (1,1,1), size=6.0)
+rake_light = add_light('rake', 'AREA', (12.0, -1.5, 1.3), 0, (1,1,1), size=1.0)
+rake_light.rotation_euler = (math.pi/2, 0, 0)
 
 world = bpy.context.scene.world; world.use_nodes = True
 wn = world.node_tree
@@ -131,8 +135,9 @@ bg.inputs['Color'].default_value = (0.18, 0.18, 0.18, 1)
 bg.inputs['Strength'].default_value = 0.18
 wn.links.new(bg.outputs['Background'], outw.inputs['Surface'])
 
-def set_lights(enabled, dim=False):
-    base = {'key':400,'fill':150,'rim':250,'dimfill': (40 if dim else 0)}
+def set_lights(enabled, dim=False, rake=False):
+    dimfill_e = 800 if (dim and rake) else (40 if dim else 0)
+    base = {'key':400,'fill':150,'rim':250,'dimfill': dimfill_e, 'rake': (1200 if rake else 0)}
     for name,l in _lights.items():
         l.data.energy = base[name] if enabled else 0.0
     bg.inputs['Strength'].default_value = 0.18 if enabled else 0.0
@@ -257,19 +262,33 @@ for x in (1.5, 6.0, 10.5):
     box(f'strip_housing_{x}', (1.2, 0.12, 0.06), (x, 0.0, 2.77), painted_steel)
     box(f'strip_panel_{x}', (1.16, 0.10, 0.005), (x, 0.0, 2.74), lamp_glow)
 
-# ---------------------------------------------------------------- scratches on +X end wall
+# ---------------------------------------------------------------- scratches on +X end wall (real grooves)
 random.seed(7)
-for i in range(7):
-    y = random.choice((-0.6, -0.1, 0.4)) + random.uniform(-0.1, 0.1)
-    z = random.uniform(0.6, 2.2)
-    length = random.uniform(0.2, 0.6)
-    ang = random.uniform(-0.3, 0.3)
-    box(f'scratch_{i}', (0.008, length, 0.008), (12.02, y, z), rust, rot=(0,0,ang))
+sets = [
+    (0.0, 1.15, math.radians(-30), 3, 0.7, 0.010, 0.008),
+    (-0.7, 1.35, math.radians(-25), 4, 0.8, 0.012, 0.010),
+    (0.6, 1.05, math.radians(-35), 3, 0.6, 0.009, 0.007),
+    (-0.2, 1.55, math.radians(-28), 4, 0.75, 0.011, 0.009),
+]
+si = 0
+for (yc, zc, ang, n, L, w, d) in sets:
+    for k in range(n):
+        off = (k - (n-1)/2)*0.016
+        gy = yc + off*(-math.sin(ang))
+        gz = zc + off*math.cos(ang)
+        gx = 12.0 + d/2.0
+        box(f'groove_{si}', (d, L, w), (gx, gy, gz), concrete_dark, rot=(ang, 0, 0))
+        # chipped rim (4 edges)
+        box(f'rimt_{si}', (0.002, L, 0.004), (11.999, gy, gz + w/2 + 0.002), concrete_chip, rot=(ang, 0, 0))
+        box(f'rimb_{si}', (0.002, L, 0.004), (11.999, gy, gz - w/2 - 0.002), concrete_chip, rot=(ang, 0, 0))
+        box(f'riml_{si}', (0.002, 0.004, w), (11.999, gy - (L/2)*math.cos(ang), gz - (L/2)*math.sin(ang)), concrete_chip, rot=(ang, 0, 0))
+        box(f'rimr_{si}', (0.002, 0.004, w), (11.999, gy + (L/2)*math.cos(ang), gz + (L/2)*math.sin(ang)), concrete_chip, rot=(ang, 0, 0))
+        si += 1
 
 # ---------------------------------------------------------------- views
 _cameras = {}
 def render_image(v, cam_loc, target, lens=50, dim=False):
-    set_lights(True, dim=dim)
+    set_lights(True, dim=(v in ('p1_05_lockers','p1_05_scratches')), rake=(v=='p1_05_scratches'))
     cam_data = bpy.data.cameras.new('cam_' + v)
     cam_obj = bpy.data.objects.new('cam_' + v, cam_data)
     bpy.context.scene.collection.objects.link(cam_obj)
@@ -299,9 +318,9 @@ def render_image(v, cam_loc, target, lens=50, dim=False):
 _views = [
     ('p1_05_hero', (0.5, 0.0, 1.65), (6.0, 0.0, 1.4), 24, False),
     ('p1_05_lockers', (4.5, -0.5, 1.6), (6.0, 0.95, 1.0), 35, True),
-    ('p1_05_hatch', (4.8, 0.0, 1.1), (6.0, -1.2, 1.1), 50, False),
+    ('p1_05_hatch', (6.0, 0.0, 0.55), (6.0, -1.2, 1.05), 50, False),
     ('p1_05_floor', (6.0, 0.0, 2.5), (6.0, 0.0, 0.0), 24, False),
-    ('p1_05_scratches', (10.5, 0.0, 1.4), (12.0, 0.0, 1.4), 50, False),
+    ('p1_05_scratches', (11.0, -0.5, 1.3), (12.0, 0.0, 1.3), 50, False),
 ]
 
 for vn, vl, vt, lens, dim in _views:
@@ -346,6 +365,12 @@ for mat in bpy.data.materials:
     elif mat.name == 'dark_steel':
         o = bpy.data.objects.get('hatch_hinge_0') or objs[0]
         view_order = ['p1_05_hatch']
+    elif mat.name == 'concrete_dark':
+        o = bpy.data.objects.get('groove_0') or objs[0]
+        view_order = ['p1_05_scratches']
+    elif mat.name == 'concrete_chip':
+        o = bpy.data.objects.get('rimt_0') or objs[0]
+        view_order = ['p1_05_scratches']
     elif mat.name == 'rust':
         o = None
         for cand in objs:
