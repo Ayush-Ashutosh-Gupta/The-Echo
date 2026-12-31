@@ -1,4 +1,4 @@
-import bpy, os, math, sys, random
+import bpy, os, math, random
 import numpy as np
 from mathutils import Vector
 from bpy_extras.object_utils import world_to_camera_view
@@ -59,7 +59,20 @@ def box(name, size, loc, mat, rot=(0,0,0)):
     bpy.ops.object.shade_flat()
     return o
 
-def make_mat(name, base, rough, metallic=0.0, emission=None, estrength=0.0, base_color=None, alpha=1.0, transmission=0.0):
+def bevel_box(name, size, loc, mat, rot=(0,0,0), bevel=0.004, segments=4):
+    o = box(name, size, loc, mat, rot=rot)
+    bpy.context.view_layer.objects.active = o
+    o.select_set(True)
+    mod = o.modifiers.new(name='bevel', type='BEVEL')
+    mod.width = bevel
+    mod.segments = segments
+    mod.limit_method = 'ANGLE'
+    bpy.ops.object.modifier_apply(modifier=mod.name)
+    bpy.ops.object.shade_smooth()
+    o.select_set(False)
+    return o
+
+def make_mat(name, base, rough, metallic=0.0, emission=None, estrength=0.0, base_color=None, alpha=1.0, transmission=0.0, bump=0.0):
     mat = bpy.data.materials.new(name); mat.use_nodes = True
     nt = mat.node_tree
     for n in list(nt.nodes): nt.nodes.remove(n)
@@ -80,6 +93,15 @@ def make_mat(name, base, rough, metallic=0.0, emission=None, estrength=0.0, base
         bsdf.inputs['Transmission Weight'].default_value = transmission
     except Exception:
         pass
+    if bump > 0.0:
+        noise = node(nt, 'ShaderNodeTexNoise', (0,0))
+        noise.inputs['Scale'].default_value = 80.0
+        noise.inputs['Detail'].default_value = 2.0
+        bumpn = node(nt, 'ShaderNodeBump', (150,0))
+        bumpn.inputs['Strength'].default_value = 0.2
+        bumpn.inputs['Distance'].default_value = bump
+        link(nt, noise.outputs['Fac'], bumpn.inputs['Height'])
+        link(nt, bumpn.outputs['Normal'], bsdf.inputs['Normal'])
     if emission is not None:
         try:
             bsdf.inputs['Emission Color'].default_value = (emission[0], emission[1], emission[2], 1)
@@ -104,13 +126,13 @@ bpy.context.scene.render.resolution_y = 1000
 
 random.seed(42)
 
-concrete = make_mat('concrete', 0.30, 0.85, metallic=0.0)
-painted_steel = make_mat('painted_steel', 0.28, 0.40, metallic=0.60)
-dark_steel = make_mat('dark_steel', 0.10, 0.50, metallic=0.45)
-weld_steel = make_mat('weld_steel', 0.22, 0.70, metallic=0.25)
-glass_mesh = make_mat('glass_mesh', 0.70, 0.15, metallic=0.0, alpha=0.35, transmission=0.85, base_color=(0.72,0.78,0.80))
-rust = make_mat('rust', 0.12, 0.80, metallic=0.10, base_color=(0.32,0.14,0.06))
-lamp_glow = make_mat('lamp_glow', 0.95, 0.30, emission=(0.95,0.92,0.82), estrength=1.2, base_color=(0.95,0.92,0.82))
+concrete = make_mat('concrete', 0.30, 0.85, metallic=0.0, bump=0.001, base_color=(0.30,0.30,0.30))
+painted_steel = make_mat('painted_steel', 0.13, 0.35, metallic=0.60, base_color=(0.12,0.13,0.15))
+dark_steel = make_mat('dark_steel', 0.045, 0.45, metallic=0.45, base_color=(0.045,0.045,0.05))
+weld_steel = make_mat('weld_steel', 0.20, 0.50, metallic=0.25, base_color=(0.20,0.20,0.20))
+glass_mesh = make_mat('glass_mesh', 0.55, 0.15, metallic=0.0, alpha=0.45, transmission=0.55, base_color=(0.55,0.62,0.58))
+rust = make_mat('rust', 0.16, 0.85, metallic=0.10, base_color=(0.16,0.06,0.03))
+lamp_glow = make_mat('lamp_glow', 0.85, 0.30, emission=(0.85,0.86,0.80), estrength=3.0, base_color=(0.85,0.86,0.80))
 
 print('MATERIAL_LIST:', [m.name for m in bpy.data.materials])
 
@@ -125,9 +147,9 @@ def add_light(name, typ, loc, energy, color=(1,1,1), size=1.0):
     _lights[name] = l
     return l
 
-add_light('key', 'AREA', (3.0, 0.0, 6.0), 400, (1,1,1), size=8.0)
-add_light('fill', 'AREA', (3.0, -2.5, 1.5), 150, (1,1,1), size=4.0)
-add_light('rim', 'AREA', (3.0, 2.0, 1.5), 250, (1,1,1), size=4.0)
+add_light('key', 'AREA', (3.0, 0.0, 6.0), 320, (1,1,1), size=8.0)
+add_light('fill', 'AREA', (3.0, -2.5, 1.5), 130, (1,1,1), size=4.0)
+add_light('rim', 'AREA', (3.0, 2.0, 1.5), 220, (1,1,1), size=4.0)
 add_light('dimfill', 'AREA', (3.0, 0.0, 2.0), 0, (1,1,1), size=6.0)
 
 world = bpy.context.scene.world; world.use_nodes = True
@@ -140,13 +162,16 @@ bg.inputs['Strength'].default_value = 0.18
 wn.links.new(bg.outputs['Background'], outw.inputs['Surface'])
 
 def set_lights(enabled, dim=False):
-    base = {'key':400,'fill':150,'rim':250,'dimfill': (40 if dim else 0)}
+    base = {'key':320,'fill':130,'rim':220,'dimfill': (120 if dim else 0)}
     for name,l in _lights.items():
         l.data.energy = base[name] if enabled else 0.0
     bg.inputs['Strength'].default_value = 0.18 if enabled else 0.0
 
 # ---------------------------------------------------------------- room shell
-floor = box('floor', (6.5, 3.5, 0.2), (3.0, 0.0, -0.1), concrete)
+floor_north = box('floor_north', (6.5, 1.4, 0.2), (3.0, 1.05, -0.1), concrete)
+floor_south = box('floor_south', (6.5, 1.4, 0.2), (3.0, -1.05, -0.1), concrete)
+floor_east = box('floor_east', (2.65, 0.7, 0.2), (4.675, 0.0, -0.1), concrete)
+floor_west = box('floor_west', (2.65, 0.7, 0.2), (1.325, 0.0, -0.1), concrete)
 ceiling = box('ceiling', (6.5, 3.5, 0.2), (3.0, 0.0, 3.1), concrete)
 wall_north = box('wall_north', (6.5, 0.25, 3.0), (3.0, 1.625, 1.5), concrete)
 wall_south = box('wall_south', (6.5, 0.25, 3.0), (3.0, -1.625, 1.5), concrete)
@@ -157,66 +182,106 @@ wall_west = box('wall_west', (0.25, 3.0, 3.0), (-0.125, 0.0, 1.5), concrete)
 door_cx = 3.0
 door_cy = -1.45
 door_cz = 1.15
-# frame
 box('door_frame_left', (0.12, 0.12, 2.1), (door_cx-0.5, door_cy, door_cz), dark_steel)
 box('door_frame_right', (0.12, 0.12, 2.1), (door_cx+0.5, door_cy, door_cz), dark_steel)
 box('door_frame_top', (1.12, 0.12, 0.12), (door_cx, door_cy, door_cz+1.06), dark_steel)
 box('door_frame_bottom', (1.12, 0.12, 0.12), (door_cx, door_cy, door_cz-1.06), dark_steel)
-# leaf
 box('door_leaf', (0.96, 0.06, 1.96), (door_cx, door_cy+0.03, door_cz), painted_steel)
-# stiffeners
-for z in (0.45, 1.15, 1.85):
-    box(f'door_rib_h_{z}', (0.92, 0.04, 0.04), (door_cx, door_cy+0.06, z), painted_steel)
-for x in (2.75, 3.25):
-    box(f'door_rib_v_{x}', (0.04, 0.04, 1.9), (x, door_cy+0.06, door_cz), painted_steel)
-# weld bead (continuous around frame)
-box('weld_left', (0.04, 0.04, 2.1), (door_cx-0.56, door_cy+0.01, door_cz), weld_steel)
-box('weld_right', (0.04, 0.04, 2.1), (door_cx+0.56, door_cy+0.01, door_cz), weld_steel)
-box('weld_top', (1.12, 0.04, 0.04), (door_cx, door_cy+0.01, door_cz+1.12), weld_steel)
-box('weld_bottom', (1.12, 0.04, 0.04), (door_cx, door_cy+0.01, door_cz-1.12), weld_steel)
-# corner welds
-for (x,z) in ((-0.56,1.12),(-0.56,-1.12),(0.56,1.12),(0.56,-1.12)):
-    box(f'weld_corner_{x}_{z}', (0.06,0.06,0.06), (door_cx+x, door_cy+0.01, door_cz+z), weld_steel)
+# 25 mm dark_steel lip border all round
+box('door_lip_left', (0.025, 0.06, 1.96), (door_cx-0.4675, door_cy+0.03, door_cz), dark_steel)
+box('door_lip_right', (0.025, 0.06, 1.96), (door_cx+0.4675, door_cy+0.03, door_cz), dark_steel)
+box('door_lip_top', (0.96, 0.06, 0.025), (door_cx, door_cy+0.03, door_cz+0.9675), dark_steel)
+box('door_lip_bottom', (0.96, 0.06, 0.025), (door_cx, door_cy+0.03, door_cz-0.9675), dark_steel)
+# six stiffener ribs proud 25 mm
+for i,z in enumerate((0.35,0.70,1.05,1.40,1.70,1.90)):
+    box(f'door_rib_{i}', (0.90, 0.025, 0.04), (door_cx, door_cy+0.055, z), painted_steel)
+# heavy hinge plates top and bottom
+box('door_hinge_top', (0.10, 0.06, 0.30), (door_cx-0.43, door_cy+0.06, door_cz+0.83), dark_steel)
+box('door_hinge_bottom', (0.10, 0.06, 0.30), (door_cx-0.43, door_cy+0.06, door_cz-0.83), dark_steel)
+# rounded weld bead continuous around seam
+bevel_box('weld_left', (0.022, 0.012, 2.1), (door_cx-0.5, door_cy+0.01, door_cz), weld_steel, bevel=0.006)
+bevel_box('weld_right', (0.022, 0.012, 2.1), (door_cx+0.5, door_cy+0.01, door_cz), weld_steel, bevel=0.006)
+bevel_box('weld_top', (1.0, 0.012, 0.022), (door_cx, door_cy+0.01, door_cz+1.06), weld_steel, bevel=0.006)
+bevel_box('weld_bottom', (1.0, 0.012, 0.022), (door_cx, door_cy+0.01, door_cz-1.06), weld_steel, bevel=0.006)
 # dark stains near threshold
-for i in range(6):
-    x = door_cx - 0.4 + i*0.16
-    box(f'threshold_stain_{i}', (0.14, 0.5, 0.01), (x, door_cy+0.35, 0.005), rust)
+for i in range(8):
+    x = door_cx - 0.5 + i*0.14
+    box(f'threshold_stain_{i}', (0.12, 0.45, 0.004), (x, door_cy+0.30, 0.002), rust)
 
 # ---------------------------------------------------------------- observation window (north wall, x=4.5)
 win_cx = 4.5
-win_cy = 1.45
+win_cy = 1.5
 win_cz = 1.5
-# frame
-box('win_frame_left', (0.12, 0.12, 0.62), (win_cx-0.45, win_cy, win_cz), dark_steel)
-box('win_frame_right', (0.12, 0.12, 0.62), (win_cx+0.45, win_cy, win_cz), dark_steel)
-box('win_frame_top', (1.02, 0.12, 0.12), (win_cx, win_cy, win_cz+0.31), dark_steel)
-box('win_frame_bottom', (1.02, 0.12, 0.12), (win_cx, win_cy, win_cz-0.31), dark_steel)
-# glass
-box('win_glass', (0.82, 0.04, 0.52), (win_cx, win_cy-0.01, win_cz), glass_mesh)
-# wire mesh
+# recess reveal 80 mm deep, dark_steel
+for name,size,loc in [
+    ('reveal_left', (0.08, 0.08, 0.76), (win_cx-0.49, win_cy-0.04, win_cz)),
+    ('reveal_right', (0.08, 0.08, 0.76), (win_cx+0.49, win_cy-0.04, win_cz)),
+    ('reveal_top', (1.06, 0.08, 0.08), (win_cx, win_cy-0.04, win_cz+0.34)),
+    ('reveal_bottom', (1.06, 0.08, 0.08), (win_cx, win_cy-0.04, win_cz-0.34)),
+]:
+    box(name, size, loc, dark_steel)
+# armoured glass 60 mm thick
+box('win_glass', (0.86, 0.06, 0.56), (win_cx, win_cy-0.03, win_cz), glass_mesh)
+# wire mesh embedded inside glass thickness
+for i in range(9):
+    x = win_cx - 0.36 + i*0.09
+    box(f'win_mesh_v_{i}', (0.003, 0.05, 0.52), (x, win_cy-0.03, win_cz), dark_steel)
+for i in range(7):
+    z = win_cz - 0.24 + i*0.08
+    box(f'win_mesh_h_{i}', (0.82, 0.05, 0.003), (win_cx, win_cy-0.03, z), dark_steel)
+# frame ring proud 15 mm, painted_steel
+box('win_frame_left', (0.07, 0.015, 0.70), (win_cx-0.485, win_cy-0.0075, win_cz), painted_steel)
+box('win_frame_right', (0.07, 0.015, 0.70), (win_cx+0.485, win_cy-0.0075, win_cz), painted_steel)
+box('win_frame_top', (1.04, 0.015, 0.07), (win_cx, win_cy-0.0075, win_cz+0.315), painted_steel)
+box('win_frame_bottom', (1.04, 0.015, 0.07), (win_cx, win_cy-0.0075, win_cz-0.315), painted_steel)
+# eight bolts
 for i in range(8):
-    x = win_cx - 0.36 + i*0.103
-    box(f'win_mesh_v_{i}', (0.004, 0.004, 0.50), (x, win_cy-0.02, win_cz), dark_steel)
-for i in range(6):
-    z = win_cz - 0.22 + i*0.088
-    box(f'win_mesh_h_{i}', (0.80, 0.004, 0.004), (win_cx, win_cy-0.02, z), dark_steel)
+    ang = (i/8.0)*2*math.pi
+    x = win_cx + 0.46*math.cos(ang)
+    z = win_cz + 0.29*math.sin(ang)
+    box(f'win_bolt_{i}', (0.025,0.025,0.025), (x, win_cy-0.015, z), dark_steel)
 # guides
 box('win_guide_top', (1.2, 0.06, 0.06), (win_cx, win_cy-0.08, win_cz+0.34), dark_steel)
 box('win_guide_bottom', (1.2, 0.06, 0.06), (win_cx, win_cy-0.08, win_cz-0.34), dark_steel)
-# shutters (parked open)
-box('win_shutter_left', (0.44, 0.04, 0.60), (win_cx-0.68, win_cy-0.06, win_cz), painted_steel)
-box('win_shutter_right', (0.44, 0.04, 0.60), (win_cx+0.68, win_cy-0.06, win_cz), painted_steel)
+# shutters parked open, plate 20 mm, clear of frame by 20 mm
+box('win_shutter_left', (0.44, 0.02, 0.60), (win_cx-0.68, win_cy-0.06, win_cz), painted_steel)
+box('win_shutter_right', (0.44, 0.02, 0.60), (win_cx+0.68, win_cy-0.06, win_cz), painted_steel)
+# roller guides top and bottom
+for side,x in (('left',win_cx-0.68),('right',win_cx+0.68)):
+    box(f'roller_top_{side}', (0.46, 0.03, 0.03), (x, win_cy-0.04, win_cz+0.31), dark_steel)
+    box(f'roller_bottom_{side}', (0.46, 0.03, 0.03), (x, win_cy-0.04, win_cz-0.31), dark_steel)
 
-# ---------------------------------------------------------------- wall panels with bolts and seams
-panel_specs = [
-    # (cx, cy, cz, sx, sz, wall) on north/south/east/west
-    (1.3, 1.45, 1.5, 1.2, 2.0),
-    (5.7, 1.45, 1.5, 1.0, 2.0),
-    (1.3, -1.45, 1.5, 1.2, 2.0),
-    (5.7, -1.45, 1.5, 1.0, 2.0),
-    (0.12, 0.0, 1.5, 0.2, 2.0),  # west wall panel (thick)
-]
-# Actually create panels on walls as painted_steel boxes proud of concrete
+# ---------------------------------------------------------------- floor drain
+channel_bottom = box('drain_channel_bottom', (0.7, 0.7, 0.02), (3.0, 0.0, -0.08), dark_steel)
+for name,size,loc in [
+    ('drain_wall_north', (0.74, 0.02, 0.075), (3.0, 0.36, -0.0425)),
+    ('drain_wall_south', (0.74, 0.02, 0.075), (3.0, -0.36, -0.0425)),
+    ('drain_wall_east', (0.02, 0.70, 0.075), (3.36, 0.0, -0.0425)),
+    ('drain_wall_west', (0.02, 0.70, 0.075), (2.64, 0.0, -0.0425)),
+]:
+    box(name, size, loc, dark_steel)
+for i in range(12):
+    x = 2.67 + i*0.06
+    box(f'drain_bar_{i}', (0.02, 0.66, 0.02), (x, 0.0, -0.005), dark_steel)
+box('drain_rim', (0.76, 0.76, 0.03), (3.0, 0.0, -0.015), dark_steel)
+# rust runs flat on floor
+random.seed(9)
+for i in range(12):
+    ang = (i/24.0)*2*math.pi + random.uniform(-0.15,0.15)
+    length = random.uniform(0.4, 1.6)
+    width = random.uniform(0.025, 0.06)
+    x = 3.0 - (length/2)*math.cos(ang)
+    y = 0.0 - (length/2)*math.sin(ang)
+    box(f'rust_run_{i}', (length, width, 0.004), (x, y, 0.003), rust, rot=(0,0,ang))
+# extra streaks from door threshold
+for i in range(10):
+    x = 2.5 + i*0.1
+    box(f'threshold_rust_{i}', (0.08, 0.35, 0.004), (x, -1.25, 0.002), rust, rot=(0,0,random.uniform(-0.2,0.2)))
+# wall streaks as 6 mm plates
+for i in range(8):
+    box(f'wall_rust_{i}', (0.006, 0.4, 0.15), (0.6+i*0.7, -1.497, 0.8), rust)
+
+# ---------------------------------------------------------------- wall panels
 panels = [
     (1.2, 1.48, 1.5, 1.0, 2.0),
     (5.7, 1.48, 1.5, 1.0, 2.0),
@@ -227,13 +292,10 @@ panels = [
 ]
 for i,(cx,cy,cz,sx,sz) in enumerate(panels):
     box(f'wall_panel_{i}', (sx, 0.04, sz), (cx, cy, cz), painted_steel)
-    # seam lines
-    box(f'panel_seam_v_{i}', (0.02, 0.05, sz+0.02), (cx+sx/2+0.01, cy, cz), dark_steel)
-    # bolts at corners
+    box(f'panel_seam_{i}', (0.02, 0.05, sz+0.02), (cx+sx/2+0.01, cy, cz), dark_steel)
     for (dx,dz) in ((-sx/2+0.08, -sz/2+0.08),(-sx/2+0.08,sz/2-0.08),(sx/2-0.08,-sz/2+0.08),(sx/2-0.08,sz/2-0.08)):
-        box(f'panel_bolt_{i}_{dx}_{dz}', (0.03,0.03,0.03), (cx+dx, cy-0.02, cz+dz), dark_steel)
-
-# extra panels to reach tri budget
+        box(f'panel_bolt_{i}_{dx:.2f}_{dz:.2f}', (0.03,0.03,0.03), (cx+dx, cy-0.02, cz+dz), dark_steel)
+# extra panels for tri budget
 for i in range(6):
     x = 0.8 + i*0.9
     box(f'extra_panel_{i}', (0.7, 0.04, 1.0), (x, -1.48, 0.8), painted_steel)
@@ -245,7 +307,7 @@ for i,x in enumerate((1.0,2.4,3.8,5.2)):
     box(f'light_housing_{i}', (0.8, 0.3, 0.12), (x, 0.0, 2.85), painted_steel)
     box(f'light_panel_{i}', (0.76, 0.26, 0.005), (x, 0.0, 2.78), lamp_glow)
 
-# ---------------------------------------------------------------- cable tray along top of north wall
+# ---------------------------------------------------------------- cable tray
 box('cable_tray', (5.8, 0.15, 0.10), (3.0, 1.45, 2.72), dark_steel)
 for i in range(3):
     box(f'cable_{i}', (5.7, 0.04, 0.04), (3.0, 1.42, 2.68 - i*0.05), dark_steel)
@@ -253,69 +315,35 @@ for i in range(6):
     x = 0.5 + i*1.0
     box(f'tray_bracket_{i}', (0.06, 0.12, 0.10), (x, 1.40, 2.72), dark_steel)
 
-# ---------------------------------------------------------------- instrument box beside door
+# ---------------------------------------------------------------- instrument box
 box('instrument_box', (0.30, 0.20, 0.40), (1.6, -1.48, 1.0), painted_steel)
 box('instrument_conduit', (0.04, 0.04, 1.2), (1.6, -1.46, 0.4), dark_steel)
 for i in range(4):
     box(f'instrument_clamp_{i}', (0.06, 0.08, 0.04), (1.6, -1.50, 0.2 + i*0.3), dark_steel)
 
-# ---------------------------------------------------------------- floor drain centre
-box('drain_channel', (0.7, 0.7, 0.05), (3.0, 0.0, -0.075), dark_steel)
-box('drain_grate_base', (0.6, 0.6, 0.02), (3.0, 0.0, -0.03), dark_steel)
-for i in range(20):
-    x = 2.7 + (i % 5)*0.15
-    y = -0.15 + (i // 5)*0.1
-    box(f'drain_bar_{i}', (0.55, 0.02, 0.02), (3.0, y, -0.02), dark_steel)
-# rust runs toward drain
-for i in range(20):
-    ang = (i/20.0)*2*math.pi
-    x = 3.0 + 2.0*math.cos(ang)
-    y = 0.0 + 1.2*math.sin(ang)
-    box(f'rust_run_{i}', (0.02, 0.02, 1.0), (x, y, 0.01), rust, rot=(0,0,ang))
-# extra rust streaks near door
-for i in range(8):
-    box(f'rust_streak_{i}', (0.02, 0.02, 0.4), (2.6 + i*0.1, -1.2, 0.01), rust)
-
 # ---------------------------------------------------------------- extra detail for tri budget
-# rivets around door frame
 for i in range(24):
     side = -1 if i < 12 else 1
     idx = i % 12
     z = door_cz - 0.9 + idx*0.16
     x = door_cx + side*0.58
     box(f'door_rivet_{i}', (0.025,0.025,0.025), (x, door_cy+0.02, z), dark_steel)
-# bolts around window frame
 for i in range(16):
     ang = (i/16.0)*2*math.pi
     x = win_cx + 0.52*math.cos(ang)
     z = win_cz + 0.38*math.sin(ang)
-    box(f'win_bolt_{i}', (0.025,0.025,0.025), (x, win_cy-0.02, z), dark_steel)
-# extra rust streaks
-for i in range(20):
-    x = 0.4 + i*0.28
-    box(f'rust_extra_{i}', (0.015,0.015,0.3+ (i%4)*0.15), (x, -1.4, 1.6), rust)
-# floor plates
-for i in range(12):
-    x = 0.6 + (i%4)*1.7
-    y = -0.8 + (i//4)*0.8
-    box(f'floor_plate_{i}', (1.2, 0.8, 0.01), (x, y, 0.005), painted_steel)
-# ceiling brackets
-for i in range(8):
-    x = 0.6 + i*0.7
-    box(f'ceil_bracket_{i}', (0.08,0.15,0.08), (x, 0.0, 2.92), dark_steel)
-# conduit clamps extra
-for i in range(10):
-    box(f'conduit_clamp_extra_{i}', (0.05,0.07,0.04), (0.5+i*0.5, -1.46, 0.5+i*0.1), dark_steel)
+    box(f'win_bolt_extra_{i}', (0.025,0.025,0.025), (x, win_cy-0.02, z), dark_steel)
 
 # ---------------------------------------------------------------- views
 _cameras = {}
-def render_image(v, cam_loc, target, lens=50, dim=False):
+def render_image(v, cam_loc, target, lens=50, dim=False, sensor_width=36.0):
     set_lights(True, dim=dim)
     cam_data = bpy.data.cameras.new('cam_' + v)
     cam_obj = bpy.data.objects.new('cam_' + v, cam_data)
     bpy.context.scene.collection.objects.link(cam_obj)
     bpy.context.scene.camera = cam_obj
     cam_data.lens = lens
+    cam_data.sensor_width = sensor_width
     cam_obj.location = cam_loc
     direction = Vector(target) - Vector(cam_loc)
     cam_obj.rotation_euler = direction.to_track_quat('-Z', 'Y').to_euler()
@@ -338,15 +366,69 @@ def render_image(v, cam_loc, target, lens=50, dim=False):
     return cam_obj
 
 _views = [
-    ('p1_06_hero', (1.5, -2.2, 1.7), (3.0, 0.0, 1.4), 24, False),
-    ('p1_06_doors', (3.0, 0.0, 1.2), (3.0, -1.5, 1.2), 50, False),
-    ('p1_06_window', (4.5, 0.0, 1.2), (4.5, 1.5, 1.2), 50, False),
-    ('p1_06_floor', (3.0, 0.0, 2.6), (3.0, 0.0, 0.0), 24, False),
-    ('p1_06_detail', (1.6, 0.0, 1.2), (1.6, -1.5, 1.0), 50, False),
+    ('p1_06_hero', (0.45, -1.25, 1.85), (3.6, 0.05, 1.00), 20, False, 36.0),
+    ('p1_06_doors', (3.0, 0.70, 1.35), (3.0, -1.42, 1.10), 28, True, 54.0),
+    ('p1_06_window', (4.5, 0.30, 1.55), (4.5, 1.44, 1.45), 24, True, 36.0),
+    ('p1_06_floor', (2.30, -1.05, 2.70), (3.20, 0.10, 0.00), 22, False, 36.0),
+    ('p1_06_detail', (1.6, -0.60, 1.20), (1.6, -1.46, 1.00), 35, True, 36.0),
 ]
 
-for vn, vl, vt, lens, dim in _views:
-    render_image(vn, vl, vt, lens=lens, dim=dim)
+# camera inside/outside mesh check
+def camera_check(name, loc):
+    pt = Vector(loc)
+    inside = []
+    for o in bpy.context.scene.objects:
+        if o.type != 'MESH':
+            continue
+        xs=[]; ys=[]; zs=[]
+        for v in o.bound_box:
+            wv = o.matrix_world @ Vector(v)
+            xs.append(wv.x); ys.append(wv.y); zs.append(wv.z)
+        if (min(xs)-0.001 <= pt.x <= max(xs)+0.001 and
+            min(ys)-0.001 <= pt.y <= max(ys)+0.001 and
+            min(zs)-0.001 <= pt.z <= max(zs)+0.001):
+            inside.append(o.name)
+    if inside:
+        print(f'CAMERA_CHECK {name}: INSIDE {inside}')
+    else:
+        print(f'CAMERA_CHECK {name}: outside all')
+
+for vn, vl, vt, lens, dim, sw in _views:
+    camera_check(vn, vl)
+
+for vn, vl, vt, lens, dim, sw in _views:
+    render_image(vn, vl, vt, lens=lens, dim=dim, sensor_width=sw)
+
+# NDC checks
+print('NDC_CHECK_DOORS:')
+frame_corners = [(door_cx-0.5, door_cy, door_cz-1.06),(door_cx-0.5, door_cy, door_cz+1.06),(door_cx+0.5, door_cy, door_cz-1.06),(door_cx+0.5, door_cy, door_cz+1.06)]
+cam = _cameras['p1_06_doors']
+for i,c in enumerate(frame_corners):
+    ndc = world_to_camera_view(bpy.context.scene, cam, Vector(c))
+    print(f'  frame_corner_{i}: x={ndc.x:.4f} y={ndc.y:.4f} z={ndc.z:.4f}')
+print('NDC_CHECK_WINDOW:')
+opening_corners = [(win_cx-0.45, win_cy, win_cz-0.30),(win_cx-0.45, win_cy, win_cz+0.30),(win_cx+0.45, win_cy, win_cz-0.30),(win_cx+0.45, win_cy, win_cz+0.30)]
+cam = _cameras['p1_06_window']
+for i,c in enumerate(opening_corners):
+    ndc = world_to_camera_view(bpy.context.scene, cam, Vector(c))
+    print(f'  opening_corner_{i}: x={ndc.x:.4f} y={ndc.y:.4f} z={ndc.z:.4f}')
+for name in ['win_shutter_left','win_shutter_right']:
+    o = bpy.data.objects[name]
+    xs=[]; ys=[]
+    for v in o.bound_box:
+        wv = o.matrix_world @ Vector(v)
+        ndc = world_to_camera_view(bpy.context.scene, cam, wv)
+        xs.append(ndc.x); ys.append(ndc.y)
+    print(f'  {name}_bbox: x={min(xs):.4f}..{max(xs):.4f} y={min(ys):.4f}..{max(ys):.4f}')
+print('NDC_CHECK_DETAIL:')
+o = bpy.data.objects['instrument_box']
+cam = _cameras['p1_06_detail']
+xs=[]; ys=[]
+for v in o.bound_box:
+    wv = o.matrix_world @ Vector(v)
+    ndc = world_to_camera_view(bpy.context.scene, cam, wv)
+    xs.append(ndc.x); ys.append(ndc.y)
+print(f'  instrument_box_bbox: x={min(xs):.4f}..{max(xs):.4f} y={min(ys):.4f}..{max(ys):.4f}')
 
 # ---------------------------------------------------------------- prints
 print('OBJECT_LIST_WITH_BBOX:')
@@ -390,7 +472,7 @@ for mat in bpy.data.materials:
     elif mat.name == 'rust':
         o = None
         for cand in objs:
-            if 'rust_run' in cand.name or 'rust_streak' in cand.name:
+            if 'rust_run' in cand.name or 'threshold_rust' in cand.name:
                 o = cand; break
         if o is None: o = objs[0]
         view_order = ['p1_06_floor']
