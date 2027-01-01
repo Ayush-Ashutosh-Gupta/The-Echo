@@ -198,8 +198,17 @@ wn.links.new(bg.outputs['Background'], outw.inputs['Surface'])
 def set_lights(enabled):
     base = {'key':120,'fill':60,'rim':90}
     for name,l in _lights.items():
-        l.data.energy = base[name] if enabled else 0.0
-    bg.inputs['Strength'].default_value = 0.18 if enabled else 0.0
+        try:
+            l.data.energy = base[name] if enabled else 0.0
+        except Exception:
+            pass
+    try:
+        wn = bpy.context.scene.world.node_tree
+        bg = wn.nodes.get('Background')
+        if bg is not None:
+            bg.inputs['Strength'].default_value = 0.18 if enabled else 0.0
+    except Exception:
+        pass
 
 # ---------------------------------------------------------------- rift centerline
 cl_ctrl = [(-1.0, 0.05), (-0.8, -0.04), (-0.6, 0.10), (-0.4, -0.12), (-0.2, 0.08),
@@ -877,6 +886,10 @@ _views = [('p1_03_hero', (2.6, -2.6, 2.0), (0.0, 0.0, -0.1), False),
           ('p1_03_crack', crack_cam, crack_target, False),
           ('p1_03_glow', (1.2, -1.2, 0.8), (0.0, 0.0, -0.1), True)]
 
+import sys; sys.path.insert(0, ROOT+'/assets/source')
+import texture_pass as tp
+tp.apply_textures(hero_materials={'fresh_concrete'}, rust_delete=False, detail_target='broken_face_upper', detail_out=os.path.join(PREV, 'p1_03_detail.png'))
+
 if view:
     for vn, vl, vt, gl in _views:
         if vn == view:
@@ -942,6 +955,6 @@ else:
 # ---------------------------------------------------------------- export GLB
 set_lights(True)
 bpy.ops.object.select_all(action='SELECT')
-bpy.ops.export_scene.gltf(filepath=MODEL, export_format='GLB', export_draco_mesh_compression_enable=False, use_selection=True)
+bpy.ops.export_scene.gltf(filepath=MODEL, export_format='GLB', export_image_format='WEBP', export_image_webp_fallback=True, export_image_quality=80, export_draco_mesh_compression_enable=False, use_selection=True)
 bpy.ops.object.select_all(action='DESELECT')
 print('EXPORTED', MODEL)

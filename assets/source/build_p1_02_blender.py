@@ -369,6 +369,10 @@ _views = [('p1_02_hero', (0.5, -0.6, 0.5), (0.05,-0.04,0.02)),
           ('p1_02_clipboard', (0, -0.02, 0.4), (0,-0.02,0.0)),
           ('p1_02_badge', (0.24, -0.13, 0.15), (0.24,-0.13,0.0)),
           ('p1_02_flatlay', (0.05, -0.04, 0.6), (0.05,-0.04,0.0))]
+import sys; sys.path.insert(0, ROOT+'/assets/source')
+import texture_pass as tp
+tp.apply_textures(hero_materials=set(), rust_delete=False, detail_target='clipboard_board', detail_out=os.path.join(PREV, 'p1_02_detail.png'))
+
 if view:
     for vn, vl, vt in _views:
         if vn == view:
@@ -450,7 +454,7 @@ for i in range(len(main_parts)):
 floor_obj = bpy.data.objects.get('desk')
 # keep desk in GLB? It's part of scene; keep it.
 bpy.ops.object.select_all(action='SELECT')
-bpy.ops.export_scene.gltf(filepath=MODEL, export_format='GLB', export_draco_mesh_compression_enable=False, use_selection=True)
+bpy.ops.export_scene.gltf(filepath=MODEL, export_format='GLB', export_image_format='WEBP', export_image_webp_fallback=True, export_image_quality=80, export_draco_mesh_compression_enable=False, use_selection=True)
 bpy.ops.object.select_all(action='DESELECT')
 tris = 0
 for o in bpy.context.scene.objects:

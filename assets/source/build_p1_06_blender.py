@@ -164,8 +164,17 @@ wn.links.new(bg.outputs['Background'], outw.inputs['Surface'])
 def set_lights(enabled, dim=False):
     base = {'key':320,'fill':130,'rim':220,'dimfill': (120 if dim else 0)}
     for name,l in _lights.items():
-        l.data.energy = base[name] if enabled else 0.0
-    bg.inputs['Strength'].default_value = 0.18 if enabled else 0.0
+        try:
+            l.data.energy = base[name] if enabled else 0.0
+        except Exception:
+            pass
+    try:
+        wn = bpy.context.scene.world.node_tree
+        _bg = wn.nodes.get('Background')
+        if _bg is not None:
+            _bg.inputs['Strength'].default_value = 0.18 if enabled else 0.0
+    except Exception:
+        pass
 
 # ---------------------------------------------------------------- room shell
 floor_north = box('floor_north', (6.5, 1.4, 0.2), (3.0, 1.05, -0.1), concrete)
@@ -395,6 +404,10 @@ def camera_check(name, loc):
     else:
         print(f'CAMERA_CHECK {name}: outside all')
 
+import sys; sys.path.insert(0, ROOT+'/assets/source')
+import texture_pass as tp
+tp.apply_textures(hero_materials={'concrete'}, rust_delete=True, detail_target='door_leaf', detail_out=os.path.join(PREV, 'p1_06_detail.png'))
+
 for vn, vl, vt, lens, dim, sw in _views:
     camera_check(vn, vl)
 
@@ -548,6 +561,6 @@ print('DONE')
 # ---------------------------------------------------------------- export GLB
 set_lights(True)
 bpy.ops.object.select_all(action='SELECT')
-bpy.ops.export_scene.gltf(filepath=MODEL, export_format='GLB', export_draco_mesh_compression_enable=False, use_selection=True)
+bpy.ops.export_scene.gltf(filepath=MODEL, export_format='GLB', export_image_format='WEBP', export_image_webp_fallback=True, export_image_quality=80, export_draco_mesh_compression_enable=False, use_selection=True)
 bpy.ops.object.select_all(action='DESELECT')
 print('EXPORTED', MODEL)

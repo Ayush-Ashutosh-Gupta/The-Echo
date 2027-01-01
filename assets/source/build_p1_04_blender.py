@@ -160,8 +160,17 @@ wn.links.new(bg.outputs['Background'], outw.inputs['Surface'])
 def set_lights(enabled):
     base = {'key':400,'fill':60,'rim':30}
     for name,l in _lights.items():
-        l.data.energy = base[name] if enabled else 0.0
-    bg.inputs['Strength'].default_value = 0.18 if enabled else 0.0
+        try:
+            l.data.energy = base[name] if enabled else 0.0
+        except Exception:
+            pass
+    try:
+        wn = bpy.context.scene.world.node_tree
+        _bg = wn.nodes.get('Background')
+        if _bg is not None:
+            _bg.inputs['Strength'].default_value = 0.18 if enabled else 0.0
+    except Exception:
+        pass
 
 # ---------------------------------------------------------------- floor slab
 floor_slab = box('floor_slab', (6.0, 6.0, 0.2), (0,0,-0.1), concrete)
@@ -342,6 +351,10 @@ _views = [
     ('p1_04_corner', (2.5, -2.5, 1.4), (0.5, -0.5, 0.3)),
 ]
 
+import sys; sys.path.insert(0, ROOT+'/assets/source')
+import texture_pass as tp
+tp.apply_textures(hero_materials={'concrete'}, rust_delete=True, detail_target='door_leaf', detail_out=os.path.join(PREV, 'p1_04_detail.png'))
+
 for vn, vl, vt in _views:
     lens = 35 if vn in ('p1_04_hero','p1_04_corner') else (18 if vn=='p1_04_door' else 50)
     if vn == 'p1_04_floor':
@@ -480,6 +493,6 @@ print('DONE')
 # ---------------------------------------------------------------- export GLB
 set_lights(True)
 bpy.ops.object.select_all(action='SELECT')
-bpy.ops.export_scene.gltf(filepath=MODEL, export_format='GLB', export_draco_mesh_compression_enable=False, use_selection=True)
+bpy.ops.export_scene.gltf(filepath=MODEL, export_format='GLB', export_image_format='WEBP', export_image_webp_fallback=True, export_image_quality=80, export_draco_mesh_compression_enable=False, use_selection=True)
 bpy.ops.object.select_all(action='DESELECT')
 print('EXPORTED', MODEL)

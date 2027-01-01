@@ -26,12 +26,12 @@ This file is the master plan for all 3D models and environment sets. One asset i
 
 | ID | Asset | Type | Priority | Notes |
 |---|---|---|---|---|
-| P1-01 | Agency serum injection chair and restraint rig | Prop / set piece | Hero | Cold steel chair, straps, tubes, IV stand, vials, injector. Forced awakening. |
-| P1-02 | Agency operative clipboard and gear | Prop | Hero | Clipboard, pen, folder, suit accessories. Close-up. |
-| P1-03 | Site-00 birth rift floor scar | Prop / VFX mesh | Hero | Rift torn in floor, unnamed colour light. Birth of First Entity. |
-| P1-04 | Site-00 secondary containment prison | Environment / set piece | Hero | Backup chamber with geometry the Entity cannot navigate. Climax of Part I. |
-| P1-05 | Site-00 corridor and locker row | Environment kit | Background | Maintenance hatch, lockers, scratch on wall. |
-| P1-06 | Sealed containment chamber | Environment | Background | Welded doors, observation window. |
+| P1-01 | Agency serum injection chair and restraint rig | Prop / set piece | Hero | Cold steel chair, straps, tubes, IV stand, vials, injector. Forced awakening. Status: textured. |
+| P1-02 | Agency operative clipboard and gear | Prop | Hero | Clipboard, pen, folder, suit accessories. Close-up. Status: textured. |
+| P1-03 | Site-00 birth rift floor scar | Prop / VFX mesh | Hero | Rift torn in floor, unnamed colour light. Birth of First Entity. Status: textured. |
+| P1-04 | Site-00 secondary containment prison | Environment / set piece | Hero | Backup chamber with geometry the Entity cannot navigate. Climax of Part I. Status: textured. |
+| P1-05 | Site-00 corridor and locker row | Environment kit | Background | Maintenance hatch, lockers, scratch on wall. Status: textured. |
+| P1-06 | Sealed containment chamber | Environment | Background | Welded doors, observation window. Status: textured. |
 | P1-07 | Agency contract and metal burning tray | Prop | Background | Signature curls and blackens. |
 | P1-08 | Pier and boat departure point | Environment | Background | Concrete pier, pilings, night sea. |
 | P1-09 | Site-47 shore landing | Environment | Background | Cold sand, grey sky, weak Lighthouse beam. |

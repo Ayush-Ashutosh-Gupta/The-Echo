@@ -1727,6 +1727,10 @@ for _o in sorted(bpy.context.scene.objects, key=lambda o: o.name):
         _wv_mx = _o.matrix_world @ _mx
         _sz = (_wv_mx - _wv_mn)
         print(f'  {_o.name}: size=({_sz.x:.4f},{_sz.y:.4f},{_sz.z:.4f})', flush=True)
+import sys; sys.path.insert(0, ROOT+'/assets/source')
+import texture_pass as tp
+tp.apply_textures(hero_materials={'matte_black'}, rust_delete=True, detail_target='seat_pad', detail_out=os.path.join(PREV, 'p1_01_detail.png'))
+
 if view:
     render_view(view)
 else:
@@ -1784,7 +1788,7 @@ print("GLB_MESH_COUNT:", len([o for o in bpy.context.scene.objects if o.type=='M
 
 # Export GLB (selection = all remaining meshes)
 bpy.ops.object.select_all(action='SELECT')
-bpy.ops.export_scene.gltf(filepath=MODEL, export_format='GLB', export_draco_mesh_compression_enable=False, use_selection=True)
+bpy.ops.export_scene.gltf(filepath=MODEL, export_format='GLB', export_image_format='WEBP', export_image_webp_fallback=True, export_image_quality=80, export_draco_mesh_compression_enable=False, use_selection=True)
 bpy.ops.object.select_all(action='DESELECT')
 tris = 0
 for o in bpy.context.scene.objects:
