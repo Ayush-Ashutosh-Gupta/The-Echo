@@ -12,7 +12,6 @@ def _rng(seed):
     return np.random.default_rng(seed)
 
 def _height_to_normal(h):
-    # h: (H,W) float
     gy, gx = np.gradient(h)
     nx = -gx
     ny = -gy
@@ -33,94 +32,162 @@ def _noise_base(size, color, variation=0.06, seed=1):
         base[:,:,c] = color[c] + (n-0.5)*variation*2
     return np.clip(base,0,1).astype(np.float32), n
 
+def _circle_mask(size, cx, cy, r, soft=2.0):
+    yy, xx = np.mgrid[0:size, 0:size]
+    d = np.sqrt((xx-cx)**2 + (yy-cy)**2)
+    return np.clip((r + soft - d) / soft, 0.0, 1.0).astype(np.float32)
+
 def gen_textures(mat_name, size):
     name = mat_name.lower()
-    # concrete
     if 'concrete' in name:
-        base_color = (0.30,0.30,0.30)
+        if 'dark' in name:
+            base_color = (0.18, 0.18, 0.18)
+        else:
+            base_color = (0.30, 0.30, 0.30)
         base, h = _noise_base(size, base_color, 0.10, 1)
-        # pour lines
         yy = np.arange(size)[:,None]
-        lines = ((yy % (size//8)) < 2).astype(np.float32)
+        lines = ((yy % max(1, size//6)) < 2).astype(np.float32)
         base -= lines[:,:,None]*0.05
-        # rust stains (reddish) in patches
+        h = h + lines*0.06
+        xx = np.arange(size)[None,:]
+        seams = ((xx % max(1, size//4)) < 1).astype(np.float32)
+        base -= seams[:,:,None]*0.03
+        h = h + seams*0.04
+        holes = np.zeros((size,size), dtype=np.float32)
+        for gy in range(size//8, size, size//8):
+            for gx in range(size//8, size, size//8):
+                holes = np.maximum(holes, _circle_mask(size, gx, gy, size//48, 1.5))
+        base = base*(1-holes[:,:,None]*0.35) + 0.10*holes[:,:,None]
+        h = h + holes*0.12
         r = _rng(2)
-        rust = r.random((size,size)).astype(np.float32)
-        rust = _smooth(rust, 4)
-        rust_mask = (rust > 0.72).astype(np.float32)
-        rust_color = np.array([0.16,0.06,0.03], dtype=np.float32)
-        base = base*(1-rust_mask[:,:,None]) + rust_color[None,None,:]*rust_mask[:,:,None]
-        h = h + rust_mask*0.08
-        rough = np.clip(0.85 + (h-0.5)*0.2 + rust_mask*0.1, 0.05, 1.0).astype(np.float32)
+        damp = _smooth(r.random((size,size)).astype(np.float32), 4)
+        damp_mask = (damp > 0.68).astype(np.float32)
+        base = base*(1-damp_mask[:,:,None]*0.18) + 0.12*damp_mask[:,:,None]
+        h = h + damp_mask*0.05
+        r2 = _rng(5)
+        rust = _smooth(r2.random((size,size)).astype(np.float32), 5)
+        rust_mask = (rust > 0.78).astype(np.float32)
+        rust_color = np.array([0.20, 0.08, 0.04], dtype=np.float32)
+        base = base*(1-rust_mask[:,:,None]*0.7) + rust_color[None,None,:]*rust_mask[:,:,None]*0.7
+        h = h + rust_mask*0.09
+        rough = np.clip(0.82 + (h-0.5)*0.25 + rust_mask*0.12 + damp_mask*0.08, 0.05, 1.0).astype(np.float32)
         normal = _height_to_normal(h)
-        return base, normal, rough[:,:,None] if rough.ndim==2 else rough
-    # steel brushed
+        return base, normal, rough[:,:,None]
     if 'steel' in name:
         if 'dark' in name:
-            base_color = (0.045,0.045,0.05)
+            base_color = (0.045, 0.045, 0.05)
             rough_val = 0.45
         elif 'painted' in name:
-            base_color = (0.12,0.13,0.15)
+            base_color = (0.12, 0.13, 0.15)
             rough_val = 0.35
         elif 'weld' in name:
-            base_color = (0.20,0.20,0.20)
+            base_color = (0.20, 0.20, 0.20)
             rough_val = 0.50
         else:
-            base_color = (0.35,0.35,0.35)
+            base_color = (0.35, 0.35, 0.35)
             rough_val = 0.35
         base, h = _noise_base(size, base_color, 0.04, 3)
-        # brushed streaks
         xx = np.arange(size)[None,:]
-        streak = _smooth((np.sin(xx/size*np.pi*40)*0.5+0.5).astype(np.float32),1)
-        base = base*(0.92 + streak[:,:,None]*0.16)
-        h = h + streak*0.03
-        # rust patches on steel (light)
+        streak = _smooth((np.sin(xx/size*np.pi* (size//16))*0.5+0.5).astype(np.float32), 1)
+        base = base*(0.88 + streak[:,:,None]*0.24)
+        h = h + streak*0.04
+        if 'weld' in name:
+            beads = ((np.arange(size)[:,None] % max(1, size//10)) < 2).astype(np.float32)
+            beads = _smooth(beads, 1)
+            base = base*(0.85 + beads[:,:,None]*0.25)
+            h = h + beads*0.12
+        rivets = np.zeros((size,size), dtype=np.float32)
+        for ry in range(size//8, size, size//8):
+            for rx in range(size//8, size, size//6):
+                rivets = np.maximum(rivets, _circle_mask(size, rx, ry, size//64, 1.0))
+        base = base*(1-rivets[:,:,None]*0.4) + 0.08*rivets[:,:,None]
+        h = h + rivets*0.10
         r = _rng(4)
-        rust = _smooth(r.random((size,size)).astype(np.float32),4)
-        rust_mask = (rust > 0.85).astype(np.float32)
-        rust_color = np.array([0.16,0.06,0.03], dtype=np.float32)
-        base = base*(1-rust_mask[:,:,None]*0.6) + rust_color[None,None,:]*rust_mask[:,:,None]*0.6
-        rough = np.clip(rough_val + (h-0.5)*0.15 + rust_mask*0.2, 0.05, 1.0).astype(np.float32)
-        normal = _height_to_normal(h + rust_mask*0.05)
-        return base, normal, rough[:,:,None] if rough.ndim==2 else rough
-    # rubber
+        rust = _smooth(r.random((size,size)).astype(np.float32), 4)
+        rust_mask = (rust > 0.86).astype(np.float32)
+        rust_color = np.array([0.18, 0.07, 0.03], dtype=np.float32)
+        base = base*(1-rust_mask[:,:,None]*0.65) + rust_color[None,None,:]*rust_mask[:,:,None]*0.65
+        h = h + rust_mask*0.06
+        if 'painted' in name:
+            chip = _smooth(_rng(7).random((size,size)).astype(np.float32), 2)
+            chip_mask = (chip > 0.93).astype(np.float32)
+            base = base*(1-chip_mask[:,:,None]*0.8) + 0.03*chip_mask[:,:,None]
+            h = h + chip_mask*0.15
+        rough = np.clip(rough_val + (h-0.5)*0.16 + rust_mask*0.22 + rivets*0.08, 0.05, 1.0).astype(np.float32)
+        normal = _height_to_normal(h)
+        return base, normal, rough[:,:,None]
+    if 'rust' in name:
+        base, h = _noise_base(size, (0.22, 0.10, 0.05), 0.12, 11)
+        runs = _smooth(_rng(12).random((size,size)).astype(np.float32), 5)
+        run_mask = (runs > 0.72).astype(np.float32)
+        base = base*(1-run_mask[:,:,None]*0.3) + np.array([0.08,0.03,0.015])[None,None,:]*run_mask[:,:,None]*0.3
+        h = h + run_mask*0.1
+        rough = np.clip(0.92 + (h-0.5)*0.1, 0.05, 1.0).astype(np.float32)
+        normal = _height_to_normal(h)
+        return base, normal, rough[:,:,None]
     if 'rubber' in name:
-        base, h = _noise_base(size, (0.02,0.02,0.02), 0.03, 5)
-        rough = np.clip(0.9 + (h-0.5)*0.05, 0.05,1.0).astype(np.float32)
-        normal = _height_to_normal(h*0.3)
-        return base, normal, rough[:,:,None] if rough.ndim==2 else rough
-    # glass
+        base, h = _noise_base(size, (0.02, 0.02, 0.02), 0.03, 5)
+        grain = _smooth(_rng(8).random((size,size)).astype(np.float32), 1)
+        base = base*(0.95 + grain[:,:,None]*0.10)
+        rough = np.clip(0.92 + (h-0.5)*0.05, 0.05, 1.0).astype(np.float32)
+        normal = _height_to_normal(h*0.25)
+        return base, normal, rough[:,:,None]
     if 'glass' in name:
         base = np.ones((size,size,3), dtype=np.float32)
         base[:,:,0]=0.55; base[:,:,1]=0.62; base[:,:,2]=0.58
-        base += (_rng(6).random((size,size,3)).astype(np.float32)-0.5)*0.02
-        base = np.clip(base,0,1)
-        h = np.zeros((size,size), dtype=np.float32)
-        rough = np.full((size,size), 0.15, dtype=np.float32)
+        base += (_rng(6).random((size,size,3)).astype(np.float32)-0.5)*0.03
+        base = np.clip(base, 0, 1)
+        wobble = _smooth(_rng(9).random((size,size)).astype(np.float32), 2)
+        h = (wobble-0.5)*0.02
+        rough = np.full((size,size), 0.12, dtype=np.float32)
         normal = _height_to_normal(h)
         return base, normal, rough[:,:,None]
-    # glow / emissive
-    if 'glow' in name or 'emissive' in name or 'readout' in name or 'rift' in name:
-        # bright base color from material? default warm
-        base = np.ones((size,size,3), dtype=np.float32)
-        base[:,:,0]=0.85; base[:,:,1]=0.86; base[:,:,2]=0.80
-        h = np.zeros((size,size), dtype=np.float32)
+    if ('glow' in name or 'emissive' in name or 'readout' in name or 'rift' in name or
+        'lamp' in name or 'teal' in name or 'light' in name):
+        if 'teal' in name or 'readout' in name or 'rift' in name:
+            base_color = (0.02, 0.12, 0.11)
+        elif 'lamp' in name or 'light' in name:
+            base_color = (0.85, 0.86, 0.80)
+        else:
+            base_color = (0.82, 0.84, 0.78)
+        base, h = _noise_base(size, base_color, 0.03, 13)
         rough = np.full((size,size), 0.30, dtype=np.float32)
-        normal = _height_to_normal(h)
+        normal = _height_to_normal(np.zeros((size,size), dtype=np.float32))
         return base, normal, rough[:,:,None]
-    # dial paper
-    if 'dial' in name or 'paper' in name:
-        base, h = _noise_base(size, (0.86,0.86,0.86), 0.03, 7)
-        rough = np.full((size,size), 0.8, dtype=np.float32)
-        normal = _height_to_normal(h*0.2)
+    if ('paper' in name or 'manila' in name or 'dial' in name or 'gauge' in name or 'sheet' in name):
+        if 'manila' in name:
+            paper_color = (0.72, 0.64, 0.40)
+        else:
+            paper_color = (0.86, 0.86, 0.84)
+        base, h = _noise_base(size, paper_color, 0.03, 7)
+        yy = np.arange(size)[:,None]
+        rule = ((yy % max(1, size//16)) < 1).astype(np.float32)
+        base = base*(1-rule[:,:,None]*0.18) + 0.15*rule[:,:,None]
+        h = h + rule*0.02
+        fiber = _smooth(_rng(14).random((size,size)).astype(np.float32), 2)
+        base = base*(0.97 + fiber[:,:,None]*0.06)
+        rough = np.full((size,size), 0.78, dtype=np.float32)
+        normal = _height_to_normal(h*0.15)
         return base, normal, rough[:,:,None]
-    # default
-    base, h = _noise_base(size, (0.5,0.5,0.5), 0.05, 9)
-    rough = np.clip(0.5 + (h-0.5)*0.2, 0.05,1.0).astype(np.float32)
+    if ('matte' in name or 'grey' in name or 'gray' in name or 'black' in name):
+        if 'grey' in name or 'gray' in name:
+            base_color = (0.22, 0.22, 0.22)
+        else:
+            base_color = (0.05, 0.05, 0.05)
+        base, h = _noise_base(size, base_color, 0.05, 15)
+        chip = _smooth(_rng(16).random((size,size)).astype(np.float32), 2)
+        chip_mask = (chip > 0.94).astype(np.float32)
+        base = base*(1-chip_mask[:,:,None]*0.5) + 0.02*chip_mask[:,:,None]
+        h = h + chip_mask*0.12
+        rough = np.clip(0.6 + (h-0.5)*0.2, 0.05, 1.0).astype(np.float32)
+        normal = _height_to_normal(h*0.8)
+        return base, normal, rough[:,:,None]
+    base, h = _noise_base(size, (0.5, 0.5, 0.5), 0.05, 9)
+    rough = np.clip(0.5 + (h-0.5)*0.2, 0.05, 1.0).astype(np.float32)
     normal = _height_to_normal(h)
     return base, normal, rough[:,:,None]
 
-SKIP_MATS = {'readout_118_mat', 'gauge_face', 'readout_118'}
+SKIP_MATS = set()
 
 def _delete_rust():
     for o in list(bpy.context.scene.objects):
@@ -144,21 +211,18 @@ def _unwrap_all():
 
 def _make_hdri():
     size = 512
-    # equirectangular gradient with a few bright windows
     img = np.zeros((size, size*2, 3), dtype=np.float32)
-    # sky gradient
     for y in range(size):
         t = y/size
         img[y,:,0] = 0.05 + 0.15*t
         img[y,:,1] = 0.05 + 0.15*t
         img[y,:,2] = 0.08 + 0.20*t
-    # bright window bands
     img[:, size//4:size//4+40, :] = 0.6
     img[:, 3*size//4:3*size//4+40, :] = 0.6
     arr = img.reshape(-1,3)
     bpy_img = bpy.data.images.new('hdri_room', width=size*2, height=size, alpha=False)
     bpy_img.pixels[:] = np.concatenate([arr, np.ones((arr.shape[0],1),dtype=np.float32)],axis=1).flatten().tolist()
-    bpy_img.filepath_raw = os.path.join(ROOT if 'ROOT' in globals() else '/workspace/chats/f810ccacde4a924bdf2ebef6', 'assets', 'textures', 'part-1', 'hdri_room.png')
+    bpy_img.filepath_raw = os.path.join('/workspace/chats/7ab27009a0dd02626c096515', 'assets', 'textures', 'part-1', 'hdri_room.png')
     os.makedirs(os.path.dirname(bpy_img.filepath_raw), exist_ok=True)
     bpy_img.file_format = 'PNG'
     bpy_img.save()
@@ -181,32 +245,37 @@ def _setup_world():
     nt.links.new(bg.outputs['Background'], out.inputs['Surface'])
 
 def _setup_lights():
-    # Keep existing named lights (models may reference them); only add defaults if missing
     if bpy.data.objects.get('key') is None:
         bpy.ops.object.light_add(type='AREA', location=(2,2,3))
         key = bpy.context.active_object; key.name='key'
-        key.data.energy = 800; key.data.size = 2.0
+    key = bpy.data.objects.get('key')
+    if key is not None:
+        key.data.energy = 800
+        key.data.size = 2.0
     if bpy.data.objects.get('fill') is None:
         bpy.ops.object.light_add(type='AREA', location=(-2,-1,2))
         fill = bpy.context.active_object; fill.name='fill'
-        fill.data.energy = 300; fill.data.size = 3.0
+    fill = bpy.data.objects.get('fill')
+    if fill is not None:
+        fill.data.energy = 300
+        fill.data.size = 3.0
 
 def apply_textures(hero_materials=None, rust_delete=True, detail_target=None, detail_out=None):
     hero_materials = hero_materials or set()
-    ROOT = "/workspace/chats/f810ccacde4a924bdf2ebef6"
+    ROOT = "/workspace/chats/7ab27009a0dd02626c096515"
     TEXDIR = os.path.join(ROOT, 'assets', 'textures', 'part-1')
     os.makedirs(TEXDIR, exist_ok=True)
     if rust_delete:
         _delete_rust()
     _unwrap_all()
-    # process materials
     for mat in list(bpy.data.materials):
         if mat.name in SKIP_MATS:
             continue
         if not mat.use_nodes:
             continue
-        bsdf = mat.node_tree.nodes.get('Principled BSDF')
-        # read values
+        nt0 = mat.node_tree
+        nodes0 = list(nt0.nodes)
+        bsdf = nt0.nodes.get('Principled BSDF')
         base_color = (0.5,0.5,0.5)
         roughness = 0.5
         metallic = 0.0
@@ -231,54 +300,110 @@ def apply_textures(hero_materials=None, rust_delete=True, detail_target=None, de
                     estrength = es
             except Exception:
                 pass
-        # skip materials already with textures
-        has_tex = any(n.type == 'TEX_IMAGE' for n in mat.node_tree.nodes)
-        if has_tex:
-            continue
-        size = 2048 if mat.name in hero_materials else 1024
-        base, normal, rough = gen_textures(mat.name, size)
-        # save
-        base_path = os.path.join(TEXDIR, f"{mat.name}_base.png")
+        for en in nodes0:
+            if en.type == 'EMISSION':
+                try:
+                    ec = en.inputs['Color'].default_value
+                    es = en.inputs['Strength'].default_value
+                    emission = (ec[0], ec[1], ec[2])
+                    estrength = es if es else estrength
+                except Exception:
+                    pass
+        for dn in nodes0:
+            if dn.type == 'BSDF_DIFFUSE':
+                try:
+                    roughness = dn.inputs['Roughness'].default_value
+                except Exception:
+                    pass
+        existing_tex_nodes = [n for n in nodes0 if n.type == 'TEX_IMAGE' and getattr(n, 'image', None)]
+        existing_img = existing_tex_nodes[0].image if existing_tex_nodes else None
+        lname = mat.name.lower()
+        if emission is None:
+            if 'teal' in lname or 'readout' in lname or 'rift' in lname:
+                emission = (0.2, 0.9, 0.85)
+                estrength = 2.0
+            elif 'lamp' in lname or 'glow' in lname or 'light' in lname:
+                emission = base_color
+                estrength = 2.0 if estrength == 0 else estrength
+        gen_size = 2048 if mat.name in hero_materials else 1024
+        if existing_img is not None:
+            w, h = existing_img.size[0], existing_img.size[1]
+            if 'gauge' in lname:
+                _, normal, rough = gen_textures('dial_paper', max(w, h))
+                if normal.shape[0] != h or normal.shape[1] != w:
+                    normal = np.resize(normal, (h, w, 3)).astype(np.float32)
+                if rough.shape[0] != h or rough.shape[1] != w:
+                    rough = np.resize(rough, (h, w, 1)).astype(np.float32)
+            elif 'readout' in lname:
+                normal = np.full((h, w, 3), (0.5, 0.5, 1.0), dtype=np.float32)
+                rough = np.full((h, w, 1), 0.45, dtype=np.float32)
+            else:
+                _, normal, rough = gen_textures(mat.name, max(w, h))
+                if normal.shape[0] != h or normal.shape[1] != w:
+                    normal = np.resize(normal, (h, w, 3)).astype(np.float32)
+                if rough.shape[0] != h or rough.shape[1] != w:
+                    rough = np.resize(rough, (h, w, 1)).astype(np.float32)
+            base_img = existing_img
+        else:
+            base, normal, rough = gen_textures(mat.name, gen_size)
+            size = gen_size
+            base_path = os.path.join(TEXDIR, f"{mat.name}_base.png")
+            img_base = bpy.data.images.new(f"{mat.name}_base", width=size, height=size, alpha=False)
+            img_base.pixels[:] = np.concatenate([base.reshape(-1,3), np.ones((size*size,1),dtype=np.float32)],axis=1).flatten().tolist()
+            img_base.filepath_raw = base_path
+            img_base.file_format = 'PNG'
+            img_base.save()
+            try: img_base.pack()
+            except: pass
+            base_img = img_base
+        if existing_img is not None:
+            w, h = existing_img.size[0], existing_img.size[1]
+            nsize_w, nsize_h = w, h
+        else:
+            nsize_w = nsize_h = gen_size
         normal_path = os.path.join(TEXDIR, f"{mat.name}_normal.png")
         rough_path = os.path.join(TEXDIR, f"{mat.name}_roughness.png")
-        img_base = bpy.data.images.new(f"{mat.name}_base", width=size, height=size, alpha=False)
-        img_base.pixels[:] = np.concatenate([base.reshape(-1,3), np.ones((size*size,1),dtype=np.float32)],axis=1).flatten().tolist()
-        img_base.filepath_raw = base_path; img_base.file_format='PNG'; img_base.save(); 
-        try: img_base.pack()
-        except: pass
-        img_normal = bpy.data.images.new(f"{mat.name}_normal", width=size, height=size, alpha=False)
-        img_normal.pixels[:] = np.concatenate([normal.reshape(-1,3), np.ones((size*size,1),dtype=np.float32)],axis=1).flatten().tolist()
-        img_normal.filepath_raw = normal_path; img_normal.file_format='PNG'; img_normal.save()
+        img_normal = bpy.data.images.new(f"{mat.name}_normal", width=nsize_w, height=nsize_h, alpha=False)
+        img_normal.pixels[:] = np.concatenate([normal.reshape(-1,3), np.ones((nsize_w*nsize_h,1),dtype=np.float32)],axis=1).flatten().tolist()
+        img_normal.filepath_raw = normal_path
+        img_normal.file_format = 'PNG'
+        img_normal.save()
         try: img_normal.pack()
         except: pass
-        r_arr = rough.reshape(size,size)
-        r_rgb = np.stack([r_arr,r_arr,r_arr],axis=2).astype(np.float32)
-        img_rough = bpy.data.images.new(f"{mat.name}_roughness", width=size, height=size, alpha=False)
-        img_rough.pixels[:] = np.concatenate([r_rgb.reshape(-1,3), np.ones((size*size,1),dtype=np.float32)],axis=1).flatten().tolist()
-        img_rough.filepath_raw = rough_path; img_rough.file_format='PNG'; img_rough.save()
+        r_arr = rough.reshape(nsize_h, nsize_w)
+        r_rgb = np.stack([r_arr, r_arr, r_arr], axis=2).astype(np.float32)
+        img_rough = bpy.data.images.new(f"{mat.name}_roughness", width=nsize_w, height=nsize_h, alpha=False)
+        img_rough.pixels[:] = np.concatenate([r_rgb.reshape(-1,3), np.ones((nsize_w*nsize_h,1),dtype=np.float32)],axis=1).flatten().tolist()
+        img_rough.filepath_raw = rough_path
+        img_rough.file_format = 'PNG'
+        img_rough.save()
         try: img_rough.pack()
         except: pass
-        # rebuild material
         nt = mat.node_tree
-        for n in list(nt.nodes): nt.nodes.remove(n)
+        for n in list(nt.nodes):
+            nt.nodes.remove(n)
         bsdf = nt.nodes.new('ShaderNodeBsdfPrincipled')
-        bsdf.location = (400,0)
+        bsdf.location = (400, 0)
         out = nt.nodes.new('ShaderNodeOutputMaterial')
-        out.location = (800,0)
+        out.location = (800, 0)
         nt.links.new(bsdf.outputs['BSDF'], out.inputs['Surface'])
-        # base color tex
-        tex_base = nt.nodes.new('ShaderNodeTexImage'); tex_base.image = img_base; tex_base.location=(0,0)
+        tex_base = nt.nodes.new('ShaderNodeTexImage')
+        tex_base.image = base_img
+        tex_base.location = (0, 0)
         nt.links.new(tex_base.outputs['Color'], bsdf.inputs['Base Color'])
-        # roughness tex
-        tex_rough = nt.nodes.new('ShaderNodeTexImage'); tex_rough.image = img_rough; tex_rough.location=(0,-200)
+        tex_rough = nt.nodes.new('ShaderNodeTexImage')
+        tex_rough.image = img_rough
+        tex_rough.location = (0, -200)
+        tex_rough.image.colorspace_settings.name = 'Non-Color'
         nt.links.new(tex_rough.outputs['Color'], bsdf.inputs['Roughness'])
-        # normal
-        tex_normal = nt.nodes.new('ShaderNodeTexImage'); tex_normal.image = img_normal; tex_normal.location=(0,-400)
+        tex_normal = nt.nodes.new('ShaderNodeTexImage')
+        tex_normal.image = img_normal
+        tex_normal.location = (0, -400)
         tex_normal.image.colorspace_settings.name = 'Non-Color'
-        nmap = nt.nodes.new('ShaderNodeNormalMap'); nmap.location=(200,-400)
+        nmap = nt.nodes.new('ShaderNodeNormalMap')
+        nmap.location = (200, -400)
         nt.links.new(tex_normal.outputs['Color'], nmap.inputs['Color'])
         nt.links.new(nmap.outputs['Normal'], bsdf.inputs['Normal'])
-        # values
         bsdf.inputs['Metallic'].default_value = metallic
         try:
             bsdf.inputs['Alpha'].default_value = alpha
@@ -291,7 +416,6 @@ def apply_textures(hero_materials=None, rust_delete=True, detail_target=None, de
                 bsdf.inputs['Emission Strength'].default_value = estrength
             except Exception:
                 pass
-        # glass alpha blend
         try:
             mat.blend_method = 'BLEND' if alpha < 1.0 else 'OPAQUE'
         except Exception:
