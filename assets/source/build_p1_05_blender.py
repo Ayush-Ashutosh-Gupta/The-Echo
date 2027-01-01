@@ -3,7 +3,7 @@ import numpy as np
 from mathutils import Vector
 from bpy_extras.object_utils import world_to_camera_view
 
-ROOT = "/workspace/chats/f810ccacde4a924bdf2ebef6"
+ROOT = "/workspace/chats/7ab27009a0dd02626c096515"
 PREV = os.path.join(ROOT, "assets", "previews", "part-1")
 MODEL = os.path.join(ROOT, "assets", "models", "part-1", "p1-05-corridor-lockers.glb")
 os.makedirs(PREV, exist_ok=True)
