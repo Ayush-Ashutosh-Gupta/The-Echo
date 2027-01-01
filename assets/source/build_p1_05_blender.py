@@ -87,9 +87,9 @@ def make_mat(name, base, rough, metallic=0.0, emission=None, estrength=0.0, base
 
 clear_scene()
 bpy.context.scene.render.engine = 'CYCLES'
-bpy.context.scene.view_settings.view_transform = 'Standard'
+bpy.context.scene.view_settings.view_transform = 'AgX'
 bpy.context.scene.view_settings.look = 'None'
-bpy.context.scene.view_settings.exposure = -1.3
+bpy.context.scene.view_settings.exposure = 1.5
 bpy.context.scene.cycles.samples = int(os.environ.get('P1_SAMPLES','160'))
 bpy.context.scene.cycles.use_denoising = False
 bpy.context.scene.render.resolution_x = 1600

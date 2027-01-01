@@ -120,7 +120,7 @@ def gen_textures(mat_name, size):
     normal = _height_to_normal(h)
     return base, normal, rough[:,:,None]
 
-SKIP_MATS = {'gauge_face_mat', 'readout_118_mat', 'gauge_face', 'readout_118'}
+SKIP_MATS = {'readout_118_mat', 'gauge_face', 'readout_118'}
 
 def _delete_rust():
     for o in list(bpy.context.scene.objects):
@@ -185,11 +185,11 @@ def _setup_lights():
     if bpy.data.objects.get('key') is None:
         bpy.ops.object.light_add(type='AREA', location=(2,2,3))
         key = bpy.context.active_object; key.name='key'
-        key.data.energy = 400; key.data.size = 2.0
+        key.data.energy = 800; key.data.size = 2.0
     if bpy.data.objects.get('fill') is None:
         bpy.ops.object.light_add(type='AREA', location=(-2,-1,2))
         fill = bpy.context.active_object; fill.name='fill'
-        fill.data.energy = 150; fill.data.size = 3.0
+        fill.data.energy = 300; fill.data.size = 3.0
 
 def apply_textures(hero_materials=None, rust_delete=True, detail_target=None, detail_out=None):
     hero_materials = hero_materials or set()
@@ -307,7 +307,7 @@ def apply_textures(hero_materials=None, rust_delete=True, detail_target=None, de
                 xs.append(wv.x); ys.append(wv.y); zs.append(wv.z)
             center = Vector(((min(xs)+max(xs))/2,(min(ys)+max(ys))/2,(min(zs)+max(zs))/2))
             maxdim = max(max(xs)-min(xs), max(ys)-min(ys), max(zs)-min(zs))
-            cam_loc = center + Vector((0, -maxdim*2.5, maxdim*1.2))
+            cam_loc = center + Vector((0, -maxdim*1.2, maxdim*1.2))
             cam_data = bpy.data.cameras.new('detail_cam')
             cam_obj = bpy.data.objects.new('detail_cam', cam_data)
             bpy.context.scene.collection.objects.link(cam_obj)

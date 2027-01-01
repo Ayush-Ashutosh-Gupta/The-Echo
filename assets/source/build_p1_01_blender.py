@@ -227,9 +227,9 @@ os.makedirs(PREV, exist_ok=True)
 # ---------------------------------------------------------------- setup
 clear_scene()
 bpy.context.scene.render.engine = 'CYCLES'
-bpy.context.scene.view_settings.view_transform = 'Standard'
+bpy.context.scene.view_settings.view_transform = 'AgX'
 bpy.context.scene.view_settings.look = 'None'
-bpy.context.scene.view_settings.exposure = 0.0
+bpy.context.scene.view_settings.exposure = 1.5
 bpy.context.scene.cycles.samples = 160
 bpy.context.scene.cycles.use_denoising = False
 bpy.context.scene.render.resolution_x = 1600
