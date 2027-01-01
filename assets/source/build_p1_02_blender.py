@@ -2,7 +2,7 @@ import bpy, os, math, sys
 import numpy as np
 from mathutils import Vector
 
-ROOT = "/workspace/chats/f810ccacde4a924bdf2ebef6"
+ROOT = "/workspace/chats/7ab27009a0dd02626c096515"
 PREV = os.path.join(ROOT, "assets", "previews", "part-1")
 MODEL = os.path.join(ROOT, "assets", "models", "part-1", "p1-02-operative-kit.glb")
 os.makedirs(PREV, exist_ok=True)
