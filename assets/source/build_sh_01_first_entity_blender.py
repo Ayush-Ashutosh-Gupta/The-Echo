@@ -29,10 +29,8 @@ BEVEL_SEG = 1
 def box(name, sx, sy, sz, loc=(0,0,0), mat=None, bevel=BEVEL_W, rot=(0,0,0), smooth=True):
     if isinstance(sx, (tuple, list)):
         size = sx
-        if isinstance(sy, (tuple, list)):
-            loc = sy
-        if sz is not None and hasattr(sz, 'use_nodes'):
-            mat = sz
+        if isinstance(sy, (tuple, list)): loc = sy
+        if hasattr(sz, 'use_nodes'): mat = sz
         sx, sy, sz = size
     bpy.ops.mesh.primitive_cube_add(size=1, location=loc)
     obj = bpy.context.active_object; obj.name = name
@@ -45,16 +43,13 @@ def box(name, sx, sy, sz, loc=(0,0,0), mat=None, bevel=BEVEL_W, rot=(0,0,0), smo
         bpy.ops.object.modifier_apply(modifier='bevel')
     if mat: obj.data.materials.append(mat)
     if smooth:
-        bpy.context.view_layer.objects.active = obj
-        obj.select_set(True)
-        bpy.ops.object.shade_smooth()
+        bpy.context.view_layer.objects.active = obj; obj.select_set(True); bpy.ops.object.shade_smooth()
         if hasattr(obj.data, 'use_auto_smooth'):
-            obj.data.use_auto_smooth = True
-            obj.data.auto_smooth_angle = math.radians(30)
+            obj.data.use_auto_smooth = True; obj.data.auto_smooth_angle = math.radians(30)
         obj.select_set(False)
     return obj
 
-def cyl(name, r, h, loc=(0,0,0), rot=(0,0,0), mat=None, seg=16, bevel=BEVEL_W, smooth=True):
+def cyl(name, r, h, loc=(0,0,0), rot=(0,0,0), mat=None, seg=32, bevel=BEVEL_W, smooth=True):
     bpy.ops.mesh.primitive_cylinder_add(radius=r, depth=h, location=loc, vertices=seg)
     obj = bpy.context.active_object; obj.name = name
     if rot != (0,0,0): obj.rotation_euler = rot
@@ -63,26 +58,20 @@ def cyl(name, r, h, loc=(0,0,0), rot=(0,0,0), mat=None, seg=16, bevel=BEVEL_W, s
         bpy.ops.object.modifier_apply(modifier='bevel')
     if mat: obj.data.materials.append(mat)
     if smooth:
-        bpy.context.view_layer.objects.active = obj
-        obj.select_set(True)
-        bpy.ops.object.shade_smooth()
+        bpy.context.view_layer.objects.active = obj; obj.select_set(True); bpy.ops.object.shade_smooth()
         if hasattr(obj.data, 'use_auto_smooth'):
-            obj.data.use_auto_smooth = True
-            obj.data.auto_smooth_angle = math.radians(30)
+            obj.data.use_auto_smooth = True; obj.data.auto_smooth_angle = math.radians(30)
         obj.select_set(False)
     return obj
 
-def sph(name, r, loc=(0,0,0), mat=None, seg=16, smooth=True):
+def sph(name, r, loc=(0,0,0), mat=None, seg=24, smooth=True):
     bpy.ops.mesh.primitive_uv_sphere_add(radius=r, location=loc, segments=seg, ring_count=seg//2)
     obj = bpy.context.active_object; obj.name = name
     if mat: obj.data.materials.append(mat)
     if smooth:
-        bpy.context.view_layer.objects.active = obj
-        obj.select_set(True)
-        bpy.ops.object.shade_smooth()
+        bpy.context.view_layer.objects.active = obj; obj.select_set(True); bpy.ops.object.shade_smooth()
         if hasattr(obj.data, 'use_auto_smooth'):
-            obj.data.use_auto_smooth = True
-            obj.data.auto_smooth_angle = math.radians(30)
+            obj.data.use_auto_smooth = True; obj.data.auto_smooth_angle = math.radians(30)
         obj.select_set(False)
     return obj
 
@@ -93,7 +82,8 @@ def make_mat(name, base, rough, metallic=0.0, emission=None, estrength=0.0, base
     bsdf = node(nt, 'ShaderNodeBsdfPrincipled', (300,0))
     out = node(nt, 'ShaderNodeOutputMaterial', (600,0))
     link(nt, bsdf.outputs['BSDF'], out.inputs['Surface'])
-    bsdf.inputs['Base Color'].default_value = (base_color if base_color else base) + ((1,) if len(base_color if base_color else base)==3 else ())
+    bc = base_color if base_color else base
+    bsdf.inputs['Base Color'].default_value = (bc[0], bc[1], bc[2], 1)
     bsdf.inputs['Metallic'].default_value = metallic
     bsdf.inputs['Roughness'].default_value = rough
     try:
@@ -117,57 +107,133 @@ clear_scene()
 bpy.context.scene.render.engine = 'CYCLES'
 bpy.context.scene.view_settings.view_transform = 'AgX'
 bpy.context.scene.view_settings.look = 'None'
-bpy.context.scene.view_settings.exposure = 1.5
+bpy.context.scene.view_settings.exposure = 2.0
 bpy.context.scene.cycles.samples = 120
 bpy.context.scene.cycles.use_denoising = False
-bpy.context.scene.render.resolution_x = 1600
-bpy.context.scene.render.resolution_y = 1000
+bpy.context.scene.render.resolution_x = 1200
+bpy.context.scene.render.resolution_y = 1200
 
-dark_matter = make_mat('dark_matter', (0.02,0.02,0.03), 0.85, base_color=(0.02,0.02,0.03))
-inner_light = make_mat('inner_light', (0.05,0.15,0.12), 0.6, emission=(0.05,0.25,0.20), estrength=0.8, base_color=(0.05,0.15,0.12))
+world = bpy.data.worlds.new('World'); bpy.context.scene.world = world
+world.use_nodes = True
+bg = world.node_tree.nodes.get('Background')
+if bg: bg.inputs[0].default_value = (0.15,0.15,0.16,1); bg.inputs[1].default_value = 1.0
+
+dark_matter = make_mat('dark_matter', (0.12,0.12,0.13), 0.85, base_color=(0.12,0.12,0.13))
+inner_light = make_mat('inner_light', (0.05,0.15,0.12), 0.6, emission=(0.05,0.25,0.20), estrength=1.2, base_color=(0.05,0.15,0.12))
 eye_glow = make_mat('eye_glow', (1.0,0.08,0.05), 0.2, emission=(1.0,0.08,0.05), estrength=3.0, base_color=(1.0,0.08,0.05))
 print('MATERIAL_LIST:', [m.name for m in bpy.data.materials])
 
-# Distorted humanoid, facing +Y
-# Legs (long, thin)
-cyl('leg_l', 0.05, 1.0, (-0.12,0.0,0.5), mat=dark_matter, seg=12)
-cyl('leg_r', 0.05, 1.0, (0.12,0.0,0.5), mat=dark_matter, seg=12)
-# Feet
-box('foot_l', (0.08,0.22,0.04), (-0.12,0.08,0.02), dark_matter)
-box('foot_r', (0.08,0.22,0.04), (0.12,0.08,0.02), dark_matter)
-# Torso (stretched, uneven)
-box('torso_lower', (0.34,0.20,0.30), (0.0,0.0,1.15), dark_matter)
-box('torso_upper', (0.28,0.18,0.34), (0.02,0.0,-0.05+1.55), dark_matter, rot=(0,0,math.radians(8)))
+SEG = 120
+# Humanoid body, 2.2m
+# Pelvis
+box('pelvis', (0.26,0.14,0.12), (0,0,0.95), dark_matter)
+# Abdomen
+box('abdomen', (0.24,0.14,0.20), (0,0,1.15), dark_matter)
+# Chest
+box('chest', (0.28,0.16,0.24), (0.01,0.0,1.45), dark_matter, rot=(0,0,math.radians(6)))
 # Inner light core
-sph('core', 0.09, (0.0,0.0,1.35), inner_light, seg=12)
+cyl('core', 0.05, 0.6, (0,0,1.30), mat=inner_light, seg=16)
+# Neck
+cyl('neck', 0.04, 0.10, (0,0,1.62), mat=dark_matter, seg=SEG)
+# Head (small, smooth)
+sph('head', 0.09, (0,0,1.78), dark_matter, seg=SEG)
+# Brow ridge
+box('brow', (0.12,0.03,0.025), (0,0.06,1.82), dark_matter)
+# Eye slots (red glow)
+box('eye_l', (0.025,0.015,0.012), (-0.03,0.08,1.79), eye_glow)
+box('eye_r', (0.025,0.015,0.012), (0.03,0.08,1.79), eye_glow)
 # Arms (long, thin)
-cyl('arm_l', 0.04, 1.1, (-0.28,0.0,1.5), mat=dark_matter, seg=12, rot=(0,0,math.radians(15)))
-cyl('arm_r', 0.04, 1.1, (0.28,0.0,1.5), mat=dark_matter, seg=12, rot=(0,0,math.radians(-15)))
-# Hands (clawed)
-sph('hand_l', 0.06, (-0.42,0.0,0.95), dark_matter, seg=10)
-sph('hand_r', 0.06, (0.42,0.0,0.95), dark_matter, seg=10)
-# Head (small, elongated)
-sph('head', 0.09, (0.0,0.0,1.85), dark_matter, seg=16)
-# Eyes (red glow)
-sph('eye_l', 0.018, (-0.04,0.08,1.88), eye_glow, seg=8)
-sph('eye_r', 0.018, (0.04,0.08,1.88), eye_glow, seg=8)
-# Torn tendrils
-for i in range(5):
-    x = (i-2)*0.08
-    box(f'tendril_{i}', (0.015,0.015,0.25+ (i%2)*0.1), (x, -0.12, 1.0+i*0.05), dark_matter, rot=(math.radians(20+i*5),0,0))
+cyl('upper_arm_l', 0.045, 0.32, (-0.20,0,1.50), mat=dark_matter, seg=SEG, rot=(0,0,math.radians(12)))
+cyl('upper_arm_r', 0.045, 0.32, (0.20,0,1.50), mat=dark_matter, seg=SEG, rot=(0,0,math.radians(-12)))
+cyl('forearm_l', 0.04, 0.40, (-0.26,0,1.12), mat=dark_matter, seg=SEG)
+cyl('forearm_r', 0.04, 0.40, (0.26,0,1.12), mat=dark_matter, seg=SEG)
+# Hands (long fingers)
+sph('hand_l', 0.04, (-0.29,0,0.88), dark_matter, seg=16)
+sph('hand_r', 0.04, (0.29,0,0.88), dark_matter, seg=16)
+for i in range(4):
+    box(f'finger_l_{i}', (0.008,0.008,0.06), (-0.29+i*0.006,0.02,0.82-i*0.005), dark_matter)
+    box(f'finger_r_{i}', (0.008,0.008,0.06), (0.29-i*0.006,0.02,0.82-i*0.005), dark_matter)
+# Legs (long, thin)
+cyl('thigh_l', 0.06, 0.55, (-0.10,0,0.70), mat=dark_matter, seg=SEG)
+cyl('thigh_r', 0.06, 0.55, (0.10,0,0.70), mat=dark_matter, seg=SEG)
+cyl('shin_l', 0.055, 0.55, (-0.10,0,0.18), mat=dark_matter, seg=SEG)
+cyl('shin_r', 0.055, 0.55, (0.10,0,0.18), mat=dark_matter, seg=SEG)
+# Feet
+box('foot_l', (0.06,0.16,0.03), (-0.10,0.04,0.015), dark_matter)
+box('foot_r', (0.06,0.16,0.03), (0.10,0.04,0.015), dark_matter)
 
-# Render views
-cam_data = bpy.data.cameras.new('cam')
+# Torn strips (small, few)
+import random
+random.seed(1)
+for i in range(3):
+    z = 1.0 + i*0.3
+    x = (i%3-1)*0.02
+    ang = (i*17)%20 - 10
+    box(f'strip_{i}', (0.16, 0.006, 0.02), (x, -0.04, z), dark_matter, rot=(0, math.radians(ang), math.radians((i*13)%20-10)))
+for i in range(1):
+    z = 1.5
+    box(f'armstrip_l_{i}', (0.006,0.006,0.04), (-0.22, -0.02, z), dark_matter, rot=(0, math.radians(15), math.radians(8)))
+    box(f'armstrip_r_{i}', (0.006,0.006,0.04), (0.22, -0.02, z), dark_matter, rot=(0, math.radians(-15), math.radians(-8)))
+for i in range(2):
+    z = 0.8 - i*0.24
+    box(f'legstrip_l_{i}', (0.006,0.006,0.04), (-0.10, -0.02, z), dark_matter, rot=(0, math.radians(12), 0))
+    box(f'legstrip_r_{i}', (0.006,0.006,0.04), (0.10, -0.02, z), dark_matter, rot=(0, math.radians(-12), 0))
+
+# Lights
+bpy.ops.object.light_add(type='AREA', location=(2.5,-2.5,2.5))
+key = bpy.context.active_object; key.data.energy = 2000; key.data.size = 2
+bpy.ops.object.light_add(type='AREA', location=(-2.0,2.0,2.0))
+fill = bpy.context.active_object; fill.data.energy = 800; fill.data.size = 2
+bpy.ops.object.light_add(type='AREA', location=(0,0,4.0))
+rim = bpy.context.active_object; rim.data.energy = 1500; rim.data.size = 1.5
+bpy.ops.object.light_add(type='AREA', location=(0,2.5,2.0))
+back = bpy.context.active_object; back.data.energy = 1500; back.data.size = 2
+
+# Camera
+cam_data = bpy.data.cameras.new('cam'); cam_data.lens = 35
 cam_obj = bpy.data.objects.new('cam', cam_data)
 bpy.context.scene.collection.objects.link(cam_obj)
 bpy.context.scene.camera = cam_obj
-cam_data.lens = 50
 
-def render_view(name, cam_loc, target, lens=50):
-    cam_obj.location = cam_loc
-    cam_data.lens = lens
-    direction = Vector(target) - Vector(cam_loc)
-    cam_obj.rotation_euler = direction.to_track_quat('-Z','Y').to_euler()
+meshes = [o for o in bpy.context.scene.objects if o.type == 'MESH']
+
+def bbox_center(mesh_list):
+    mn = Vector((1e9,1e9,1e9)); mx = Vector((-1e9,-1e9,-1e9))
+    for o in mesh_list:
+        for c in o.bound_box:
+            w = o.matrix_world @ Vector(c)
+            mn.x = min(mn.x,w.x); mn.y=min(mn.y,w.y); mn.z=min(mn.z,w.z)
+            mx.x = max(mx.x,w.x); mx.y=max(mx.y,w.y); mx.z=max(mx.z,w.z)
+    return (mn+mx)/2, mx-mn, mn, mx
+
+center, dims, mn, mx = bbox_center(meshes)
+maxdim = max(dims.x,dims.y,dims.z)
+print('BBOX', center, dims, 'maxdim', maxdim)
+
+def set_cam(view, target):
+    dist = 2.4*maxdim
+    if view == 'front':
+        loc = Vector((center.x, center.y - dist, center.z))
+    elif view == 'side':
+        loc = Vector((center.x + dist, center.y, center.z))
+    elif view == 'back':
+        loc = Vector((center.x, center.y + dist, center.z))
+    elif view == 'threequarter':
+        loc = Vector((center.x + dist*0.7, center.y - dist*0.7, center.z + dist*0.15))
+    elif view == 'detail':
+        dist = 1.2*maxdim
+        t = Vector((center.x, center.y, mn.z + dims.z*0.82))
+        loc = Vector((center.x + dist*0.6, center.y - dist*0.6, t.z + dist*0.2))
+        target = t
+    cam_obj.location = loc
+    cam_data.lens = 35
+    direction = Vector(target) - Vector(loc)
+    cam_obj.rotation_euler = direction.to_track_quat('-Z','Z').to_euler()
+    bpy.context.view_layer.update()
+
+def render_view(name, view, target=None):
+    if target is None: target = center
+    set_cam(view, target)
     bpy.context.view_layer.update()
     out = os.path.join(PREV, name + '.png')
     bpy.context.scene.render.filepath = out
@@ -177,17 +243,16 @@ def render_view(name, cam_loc, target, lens=50):
 
 import sys; sys.path.insert(0, ROOT+'/assets/source')
 import texture_pass as tp
-tp.apply_textures(hero_materials={'eye_glow'}, rust_delete=False, detail_target='head', detail_out=os.path.join(PREV, 'sh_01_detail.png'))
+tp.apply_textures(rust_delete=False, detail_target='head', detail_out=os.path.join(PREV, 'sh_01_detail.png'))
 
-render_view('sh_01_hero', (2.0, -2.4, 1.3), (0,0,1.2), 40)
-render_view('sh_01_side', (2.6, 0.0, 1.3), (0,0,1.2), 40)
-render_view('sh_01_back', (-2.0, 2.4, 1.3), (0,0,1.2), 40)
-render_view('sh_01_threequarter', (1.8, -1.8, 1.5), (0,0,1.2), 45)
-render_view('sh_01_detail', (1.0, -1.0, 1.9), (0,0,1.85), 50)
+render_view('sh_01_hero', 'front')
+render_view('sh_01_side', 'side')
+render_view('sh_01_back', 'back')
+render_view('sh_01_threequarter', 'threequarter')
+render_view('sh_01_detail', 'detail')
 
 # join
 bpy.ops.object.select_all(action='DESELECT')
-meshes = [o for o in bpy.context.scene.objects if o.type == 'MESH']
 for o in meshes: o.select_set(True)
 bpy.context.view_layer.objects.active = meshes[0]
 bpy.ops.object.join()
@@ -196,8 +261,9 @@ obj.name = 'sh_01_first_entity'
 
 bpy.ops.object.select_all(action='DESELECT')
 obj.select_set(True)
-bpy.ops.export_scene.gltf(filepath=MODEL, export_format='GLB', export_image_format='WEBP', export_image_webp_fallback=True, export_image_quality=80, export_draco_mesh_compression_enable=False, use_selection=True)
+bpy.ops.export_scene.gltf(filepath=MODEL, export_format='GLB', export_image_format='WEBP', export_image_webp_fallback=True, export_image_quality=65, export_draco_mesh_compression_enable=False, use_selection=True)
 tris = len(obj.data.polygons)
 print(f'TRIS {tris}')
 print(f'FILE {MODEL}')
 print('DONE')
+PY
