@@ -37,7 +37,7 @@ def _circle_mask(size, cx, cy, r, soft=2.0):
     d = np.sqrt((xx-cx)**2 + (yy-cy)**2)
     return np.clip((r + soft - d) / soft, 0.0, 1.0).astype(np.float32)
 
-def gen_textures(mat_name, size):
+def gen_textures(mat_name, size, base_color=None):
     name = mat_name.lower()
     if 'concrete' in name:
         if 'dark' in name:
@@ -181,6 +181,51 @@ def gen_textures(mat_name, size):
         h = h + chip_mask*0.12
         rough = np.clip(0.6 + (h-0.5)*0.2, 0.05, 1.0).astype(np.float32)
         normal = _height_to_normal(h*0.8)
+        return base, normal, rough[:,:,None]
+    lname = mat_name.lower()
+    if ('fabric' in lname or 'cloth' in lname or 'coat' in lname or 'shirt' in lname or 'trouser' in lname or 'jacket' in lname or 'canvas' in lname):
+        bc = base_color if base_color is not None else (0.12, 0.12, 0.14)
+        base, h = _noise_base(size, bc, 0.06, 21)
+        weave_h = ((np.arange(size)[:,None] % max(1, size//24)) < 1).astype(np.float32)
+        weave_v = ((np.arange(size)[None,:] % max(1, size//24)) < 1).astype(np.float32)
+        weave = _smooth(np.maximum(weave_h, weave_v), 1)
+        base = base*(0.90 + weave[:,:,None]*0.18)
+        h = h + weave*0.05
+        rough = np.clip(0.78 + (h-0.5)*0.12, 0.05, 1.0).astype(np.float32)
+        normal = _height_to_normal(h)
+        return base, normal, rough[:,:,None]
+    if ('leather' in lname or 'boot' in lname or 'belt' in lname):
+        bc = base_color if base_color is not None else (0.08, 0.05, 0.04)
+        base, h = _noise_base(size, bc, 0.05, 22)
+        pores = _smooth(_rng(23).random((size,size)).astype(np.float32), 1)
+        pore_mask = (pores > 0.82).astype(np.float32)
+        base = base*(1-pore_mask[:,:,None]*0.25) + (np.array(bc)*0.6)[None,None,:]*pore_mask[:,:,None]*0.25
+        h = h + pore_mask*0.06
+        crease = _smooth(_rng(24).random((size,size)).astype(np.float32), 3)
+        crease_mask = (crease > 0.76).astype(np.float32)
+        base = base*(1-crease_mask[:,:,None]*0.18)
+        h = h + crease_mask*0.10
+        rough = np.clip(0.62 + (h-0.5)*0.18 + pore_mask*0.12, 0.05, 1.0).astype(np.float32)
+        normal = _height_to_normal(h)
+        return base, normal, rough[:,:,None]
+    if ('skin' in lname or 'face' in lname or 'flesh' in lname):
+        bc = base_color if base_color is not None else (0.72, 0.58, 0.48)
+        base, h = _noise_base(size, bc, 0.04, 25)
+        pores = _smooth(_rng(26).random((size,size)).astype(np.float32), 1)
+        pore_mask = (pores > 0.88).astype(np.float32)
+        base = base*(1-pore_mask[:,:,None]*0.12)
+        h = h + pore_mask*0.03
+        rough = np.clip(0.52 + (h-0.5)*0.10, 0.05, 1.0).astype(np.float32)
+        normal = _height_to_normal(h*0.6)
+        return base, normal, rough[:,:,None]
+    if ('hair' in lname):
+        bc = base_color if base_color is not None else (0.05, 0.04, 0.03)
+        base, h = _noise_base(size, bc, 0.05, 27)
+        strands = _smooth((np.sin(np.arange(size)[None,:]/size*np.pi* (size//8))*0.5+0.5).astype(np.float32), 1)
+        base = base*(0.82 + strands[:,:,None]*0.28)
+        h = h + strands*0.06
+        rough = np.clip(0.72 + (h-0.5)*0.12, 0.05, 1.0).astype(np.float32)
+        normal = _height_to_normal(h)
         return base, normal, rough[:,:,None]
     base, h = _noise_base(size, (0.5, 0.5, 0.5), 0.05, 9)
     rough = np.clip(0.5 + (h-0.5)*0.2, 0.05, 1.0).astype(np.float32)
@@ -329,7 +374,7 @@ def apply_textures(hero_materials=None, rust_delete=True, detail_target=None, de
         if existing_img is not None:
             w, h = existing_img.size[0], existing_img.size[1]
             if 'gauge' in lname:
-                _, normal, rough = gen_textures('dial_paper', max(w, h))
+                _, normal, rough = gen_textures('dial_paper', max(w, h), base_color=base_color)
                 if normal.shape[0] != h or normal.shape[1] != w:
                     normal = np.resize(normal, (h, w, 3)).astype(np.float32)
                 if rough.shape[0] != h or rough.shape[1] != w:
@@ -338,14 +383,14 @@ def apply_textures(hero_materials=None, rust_delete=True, detail_target=None, de
                 normal = np.full((h, w, 3), (0.5, 0.5, 1.0), dtype=np.float32)
                 rough = np.full((h, w, 1), 0.45, dtype=np.float32)
             else:
-                _, normal, rough = gen_textures(mat.name, max(w, h))
+                _, normal, rough = gen_textures(mat.name, max(w, h), base_color=base_color)
                 if normal.shape[0] != h or normal.shape[1] != w:
                     normal = np.resize(normal, (h, w, 3)).astype(np.float32)
                 if rough.shape[0] != h or rough.shape[1] != w:
                     rough = np.resize(rough, (h, w, 1)).astype(np.float32)
             base_img = existing_img
         else:
-            base, normal, rough = gen_textures(mat.name, gen_size)
+            base, normal, rough = gen_textures(mat.name, gen_size, base_color=base_color)
             size = gen_size
             base_path = os.path.join(TEXDIR, f"{mat.name}_base.png")
             img_base = bpy.data.images.new(f"{mat.name}_base", width=size, height=size, alpha=False)
